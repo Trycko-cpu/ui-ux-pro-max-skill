@@ -273,7 +273,7 @@ def cards(items, mat='foliage', **k):
 
 def bigleaf(items, mat='leaf', **k):
     """grandes feuilles modelées : [(base, direction, longueur, largeur, retombée)]"""
-    bm = bmesh.new(); NL, NW = 9, 4
+    bm = bmesh.new(); NL, NW = 14, 6
     for b, d, L, w, droop in items:
         p = Vector(b); d = Vector(d).normalized(); side = d.cross(Vector((0, 1, 0)))
         side = side.normalized() if side.length > .05 else Vector((1, 0, 0)); rows = []

@@ -428,10 +428,11 @@ export function start(ctx) {
     const o = STATIONS[i].orbit;
     return out.set(o.c[0] + Math.cos(a) * o.r, o.c[1] + Math.sin(a * 2) * 0.12, o.c[2] + Math.sin(a) * o.r);
   }
+  const spotOf = (st) => (mob && st.dolphinM) || st.dolphin; // en portrait, l'eau visible n'est pas au même endroit
   function placeDolphin(i) {
     D.goal = i; D.path = null; D.trick = null;
     if (STATIONS[i].orbit) { D.mode = 'orbit'; D.orbitA = 0; orbitPoint(i, 0, D.pos); }
-    else { D.mode = 'idle'; const [x, z] = STATIONS[i].dolphin; D.pos.set(x, lvl() + 0.07, z); }
+    else { D.mode = 'idle'; const [x, z] = spotOf(STATIONS[i]); D.pos.set(x, lvl() + 0.07, z); }
     dolphin.root.position.copy(D.pos);
   }
   // trajet : plongée, nage sous la surface sur une courbe, puis saut à l'arrivée
@@ -444,7 +445,7 @@ export function start(ctx) {
       D.orbitA = Math.atan2(from.z - st.orbit.c[2], from.x - st.orbit.c[0]);
       const q = orbitPoint(i, D.orbitA, new THREE.Vector3());
       tx = q.x; ty = q.y; tz = q.z;
-    } else { [tx, tz] = st.dolphin; ty = lvl() + 0.07; }
+    } else { [tx, tz] = spotOf(st); ty = lvl() + 0.07; }
     const dx = tx - from.x, dz = tz - from.z;
     const dist = Math.hypot(dx, dz);
     const side = Math.random() < 0.5 ? -1 : 1;
@@ -703,7 +704,7 @@ export function start(ctx) {
   /* ---------- intro : la caméra entre doucement dans le salon ---------- */
   const INTRO_OFF = new THREE.Vector3(0, 0.12, 2.2);
   function startIntro() {
-    intro = { t: 0, speed: 1, dur: 5.2, hero: false };
+    intro = { t: 0, speed: 1, dur: 4, hero: false };
     hero.classList.add('is-intro');
   }
   function fastForward() { if (intro) intro.speed = 4; }
@@ -717,7 +718,7 @@ export function start(ctx) {
   }
   function stepIntro(dt) {
     intro.t += dt * intro.speed;
-    if (!intro.hero && intro.t > 3.2) { intro.hero = true; hero.classList.remove('is-intro'); }
+    if (!intro.hero && intro.t > 2.4) { intro.hero = true; hero.classList.remove('is-intro'); }
     if (intro.t >= intro.dur) finishIntro();
   }
 
@@ -733,8 +734,8 @@ export function start(ctx) {
     spotT.w += way * 4; duskT.addScalar(way * 0.22);
     if (S.open !== null) duskT.multiplyScalar(0.72);
     if (intro) {
-      const u = smooth(0.7, 4.4, intro.t);
-      spotT.w = lerp(0.5, spotT.w, u); duskT.multiplyScalar(u);
+      const u = smooth(0.5, 3.4, intro.t); // la pénombre d'abord, jamais le noir : le chargement et la 3D s'enchaînent
+      spotT.w = lerp(0.5, spotT.w, u); duskT.multiplyScalar(lerp(0.3, 1, u));
     }
     if (reduceMotion || now || intro) { uSpot.value.copy(spotT); uDusk.value.copy(duskT); return; }
     const g = 1 - Math.exp(-2.4 * dt);
@@ -744,7 +745,7 @@ export function start(ctx) {
   const strike = (t) => (t < 0 ? 0.015 : t < 0.07 ? 0.8 : t < 0.16 ? 0.05 : t < 0.22 ? 0.65 : t < 0.34 ? 0.12 : 0.12 + 0.88 * smooth(0.34, 1.3, t));
   let signLit = false;
   function updateSign(dt) {
-    if (intro) { world.lightSign([smooth(2.3, 3.6, intro.t), strike(intro.t - 0.5), strike(intro.t - 1.35)]); signLit = false; } else if (!signLit) { world.lightSign([1, 1, 1]); signLit = true; }
+    if (intro) { world.lightSign([smooth(1.7, 2.8, intro.t), strike(intro.t - 0.35), strike(intro.t - 1.0)]); signLit = false; } else if (!signLit) { world.lightSign([1, 1, 1]); signLit = true; }
     const z = camera.position.z;
     world.signRoot.visible = z > 2.7; // depuis le bassin on la verrait à l'envers
     if (reduceMotion) return;
@@ -769,7 +770,7 @@ export function start(ctx) {
   }
   function updateCamera(t, dt) {
     if (intro) {
-      const k = easeOut(clamp(intro.t / 5.2, 0, 1));
+      const k = easeOut(clamp(intro.t / intro.dur, 0, 1));
       stationPose(0, P0, L);
       P.copy(P0).addScaledVector(INTRO_OFF, 1 - k);
     } else {
@@ -787,7 +788,7 @@ export function start(ctx) {
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     up.setFromMatrixColumn(camera.matrixWorld, 1);
     const breathe = reduceMotion ? 0 : Math.sin(t * 0.7) * 0.022; // neuf secondes : le rythme d'une respiration calme
-    camera.position.addScaledVector(right, S.ppx * 0.26).addScaledVector(up, S.ppy * 0.14 + breathe);
+    camera.position.addScaledVector(right, S.ppx * 0.26).addScaledVector(up, S.ppy * lerp(0.05, 0.14, clamp(S.cur, 0, 1)) + breathe);
     camera.lookAt(L);
 
     const f = Math.floor(S.cur), fr = S.cur - f;
@@ -830,7 +831,7 @@ export function start(ctx) {
     }
     const n = Math.round(S.cur);
     if (n !== S.nearest) {
-      S.nearest = n;
+      S.nearest = n; html.dataset.station = STATIONS[n].id;
       Sound.bloop(0.9 + n * 0.06);
       clearTimeout(mascotTimer);
       mascotTimer = setTimeout(() => { if (!intro) setMascot(S.nearest); }, 160);
@@ -927,6 +928,7 @@ export function start(ctx) {
   const playIntro = firstVisit && !reduceMotion && deep <= 0;
 
   if (deep > 0) { S.cur = S.target = S.nearest = deep; }
+  html.dataset.station = STATIONS[S.nearest].id;
   placeDolphin(Math.round(S.cur));
   updateLight(0, true);
   stationPose(S.cur, P, L);

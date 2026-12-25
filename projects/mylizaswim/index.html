@@ -79,12 +79,6 @@
     </div>
   </div>
 
-  <!-- Sous l'eau : l'anneau du logo donne le rythme de la respiration -->
-  <div class="breath" aria-hidden="true">
-    <img src="assets/img/logo-ring.svg" alt="" width="120" height="120">
-    <p><span>Inspirez</span><span>Soufflez</span></p>
-  </div>
-
   <!-- Le dauphin présente chaque étape, comme un sous-titre de film -->
   <div class="guide" id="mascot">
     <div class="mascot-card">
@@ -107,6 +101,10 @@
       <h1 id="hero-title"><small>Se sentir libre dans l'eau</small> <span>Bienvenue chez</span> <span>MyLizaSwim</span></h1>
       <div class="hero-text">
         <p class="caption">Apprendre à nager et prendre confiance en soi n'a jamais été aussi facile, avec un suivi à votre rythme et qui vous ressemble.</p>
+        <a class="hero-coach" href="#coach" data-go="coach" data-open>
+          <span class="hero-face"><img src="assets/img/emmy.jpg" alt="" width="1200" height="900" decoding="async"></span>
+          <span><b>Emmy, maître-nageuse</b><small>Dès 3 mois, à la piscine ou chez vous</small></span>
+        </a>
         <div class="hero-actions">
           <a class="btn btn-blue" href="#reserver" data-go="reserver" data-open>Réserver un cours</a>
           <a class="text-btn" href="#methode" data-go="methode">Découvrir la méthode</a>
@@ -145,10 +143,11 @@
             <p>À la suite de ce dernier, j'ai peaufiné mon expérience en donnant cours à différents publics et dans différents établissements, privés comme publics.</p>
           </div>
           <dl class="rows rows-big">
-            <div><dt>2022</dt><dd>Premiers cours donnés</dd></div>
-            <div><dt>4 publics</dt><dd>Des bébés aux adultes</dd></div>
             <div><dt>BSSA</dt><dd>Brevet supérieur de sauvetage aquatique</dd></div>
+            <div><dt>Dès 3 mois</dt><dd>Des bébés aux adultes</dd></div>
+            <div><dt>2022</dt><dd>Premiers cours donnés</dd></div>
           </dl>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver avec Emmy</a>
         </section>
 
         <!-- POUR QUI -->
@@ -158,7 +157,7 @@
           <ol class="lanes">
             <li class="lane-card" id="lane-aquababy"><span class="lane-num" aria-hidden="true">1</span><div><h3>Bébés nageurs</h3><p class="lane-age">3 mois à 1 an</p><p>Découvrir l'eau en confiance et acquérir les premiers réflexes de sécurité.</p></div></li>
             <li class="lane-card" id="lane-enfants"><span class="lane-num" aria-hidden="true">2</span><div><h3>Enfants</h3><p class="lane-age">1 à 9 ans</p><p>Apprivoiser l'eau, se déplacer, puis nager seul.</p></div></li>
-            <li class="lane-card" id="lane-adultes"><span class="lane-num" aria-hidden="true">3</span><div><h3>Ados et adultes</h3><p class="lane-age">9 ans et plus</p><p>Gagner en aisance, travailler la respiration et la technique. Les grands débutants sont les bienvenus.</p></div></li>
+            <li class="lane-card" id="lane-adultes"><span class="lane-num" aria-hidden="true">3</span><div><h3>Ados et adultes</h3><p class="lane-age">9 ans et plus</p><p>Les grands débutants sont les bienvenus. Gagner en aisance, travailler la respiration et la technique.</p></div></li>
           </ol>
           <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver un premier cours</a>
         </section>
@@ -175,6 +174,7 @@
             <div><dt>Vos objectifs</dt><dd>Ce qui vous inquiète et ce que vous voulez atteindre.</dd></div>
           </dl>
           <p class="closing">Pas besoin de savoir nager pour venir.</p>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver un premier cours</a>
         </section>
 
         <!-- TARIFS -->
@@ -185,9 +185,9 @@
             <button type="button" data-dur="60" aria-pressed="true">1 heure</button>
           </div>
           <div class="pcols" id="priceCols">
-            <div class="pcol"><h3>Solo</h3><p class="pwho">1 personne</p><p class="pbig"><b data-v="60">60</b><small>€</small></p><p class="punit">l'heure</p><p class="ppack"><span>10 leçons</span> <strong>540 €</strong></p></div>
-            <div class="pcol"><h3>Duo</h3><p class="pwho">2 personnes</p><p class="pbig"><b data-v="80">80</b><small>€</small></p><p class="punit">l'heure</p><p class="ppack"><span>10 leçons</span> <strong>720 €</strong></p></div>
-            <div class="pcol"><h3>Trio</h3><p class="pwho">3 personnes</p><p class="pbig"><b data-v="100">100</b><small>€</small></p><p class="punit">l'heure</p><p class="ppack"><span>10 leçons</span> <strong>900 €</strong></p></div>
+            <div class="pcol"><h3>Solo</h3><p class="pwho">1 personne</p><p class="pbig"><b data-v="60">60</b><small>€</small></p><p class="punit">l'heure*</p><p class="ppack"><span>10 leçons</span> <strong>540 €</strong></p></div>
+            <div class="pcol"><h3>Duo</h3><p class="pwho">2 personnes</p><p class="pbig"><b data-v="80">80</b><small>€</small></p><p class="punit">l'heure*</p><p class="ppack"><span>10 leçons</span> <strong>720 €</strong></p></div>
+            <div class="pcol"><h3>Trio</h3><p class="pwho">3 personnes</p><p class="pbig"><b data-v="100">100</b><small>€</small></p><p class="punit">l'heure*</p><p class="ppack"><span>10 leçons</span> <strong>900 €</strong></p></div>
           </div>
           <p class="fine" id="priceNote">* Un acompte de 50 % est demandé à la réservation. Le forfait de 10 leçons se prend sur un mois.</p>
           <div class="home-note">
@@ -220,6 +220,7 @@
             <button class="arrow arrow-next" type="button" aria-label="Message suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             <p class="sr-only" aria-live="polite"></p>
           </div>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver un cours</a>
         </section>
 
         <!-- FAQ -->
@@ -229,6 +230,10 @@
             <details open>
               <summary>Faut-il savoir nager pour commencer ?</summary>
               <p>Non. On commence par s'habituer à l'eau, sans rien brusquer.</p>
+            </details>
+            <details>
+              <summary>Je suis adulte et j'ai peur de l'eau. C'est pour moi ?</summary>
+              <p>Oui. C'est plus courant qu'on ne le croit. On avance à votre rythme, une sensation après l'autre.</p>
             </details>
             <details>
               <summary>Mon enfant a peur de l'eau. Comment ça se passe ?</summary>

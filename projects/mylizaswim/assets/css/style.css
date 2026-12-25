@@ -170,6 +170,8 @@ html.at-home .brand-word { opacity: 0; transform: translateX(-14px); }
 #soundBtn .snd-waves, #soundBtn[aria-pressed="true"] .snd-off { display: none; }
 #soundBtn[aria-pressed="true"] .snd-waves { display: block; animation: hum 2.6s ease-in-out infinite; }
 @keyframes hum { 50% { opacity: 0.35; } }
+/* deux couleurs, deux rôles : le bleu fait visiter, la terre cuite fait réserver */
+.topbar .btn, .hero-actions .btn, html[data-station="reserver"] #mascotOpen { background: var(--terra); --fill: var(--blue); }
 .topbar .btn { min-height: 46px; padding: 0 20px; font-size: 18px; }
 
 /* ---------- légende : une phrase centrée au bas de l'image, comme un sous-titre ---------- */
@@ -188,6 +190,21 @@ html.js:not(.classic) .hero.is-hidden { opacity: 0; visibility: hidden; }
 html.js:not(.classic) .hero-text { transition: opacity 1.8s var(--ease), transform 2.2s var(--ease); }
 html.js:not(.classic) .hero.is-intro .hero-text { opacity: 0; transform: translateY(16px); }
 .hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 26px; }
+
+/* qui vous attend au bord du bassin : le visage d'Emmy dans l'anneau du logo */
+.hero-coach { pointer-events: auto; display: inline-flex; align-items: center; gap: 14px; margin-top: 20px; padding: 4px 6px; text-align: left; color: #fff; text-decoration: none; }
+.hero-face { position: relative; flex: none; width: 60px; height: 60px; padding: 5px; border-radius: 50%; border: 2.5px solid var(--orange); transition: border-color 0.4s, transform 0.7s var(--spring); }
+.hero-face img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 30%; }
+.hero-coach b { display: block; font-family: var(--display); font-size: 20px; font-weight: 600; line-height: 1.15; }
+.hero-coach small { display: block; margin-top: 2px; font-size: 16px; line-height: 1.3; color: rgba(255, 255, 255, 0.86); }
+html.js:not(.classic) .hero-coach { text-shadow: 0 0 18px rgba(14, 8, 5, 0.8), 0 1px 3px rgba(14, 8, 5, 0.5); }
+@media (min-width: 901px) {
+  html.js:not(.classic) .hero { width: min(1060px, calc(100vw - 2 * var(--gutter))); margin-left: calc(min(1060px, 100vw - 2 * var(--gutter)) / -2); }
+  html.js:not(.classic) .hero-text { display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 44px; text-align: left; }
+  html.js:not(.classic) .hero-coach { flex: none; margin: 0; }
+}
+.hero-coach:hover .hero-face { border-color: #fff; transform: scale(1.07); }
+.hero-coach:active .hero-face { transform: scale(0.94); transition-duration: 0.12s; }
 
 /* ---------- plaques posées sur les objets ---------- */
 .pins { position: fixed; inset: 0; z-index: 12; pointer-events: none; }
@@ -241,16 +258,8 @@ html.js:not(.classic) .hero.is-intro .hero-text { opacity: 0; transform: transla
 .rail-item.is-current { font-weight: 600; }
 
 /* ---------- respiration, sous l'eau ---------- */
-.breath { position: fixed; z-index: 14; right: 12vw; top: 24vh; width: 168px; height: 168px; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity 1.4s var(--ease); }
-.breath img { position: absolute; inset: 0; width: 100%; height: 100%; animation: breathe 9s ease-in-out infinite; }
-.breath p, .loader-breath { display: grid; font-size: 17px; font-weight: 500; text-align: center; }
-.breath span, .loader-breath span { grid-area: 1 / 1; }
-.breath span { animation: inhale 9s ease-in-out infinite; }
-.breath span + span { animation-name: exhale; }
-html.underwater:not(.sheet-open):not(.menu-open) .breath { opacity: 1; }
-@keyframes breathe { 0%, 100% { transform: scale(0.62); } 44%, 54% { transform: scale(1); } }
-@keyframes inhale { 0%, 42% { opacity: 1; } 50%, 94% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes exhale { 0%, 44% { opacity: 0; } 54%, 92% { opacity: 1; } 100% { opacity: 0; } }
+.loader-breath { display: grid; font-size: 17px; font-weight: 500; text-align: center; }
+.loader-breath span { grid-area: 1 / 1; }
 
 /* sans geste pendant quelques secondes : rien ne disparaît, les plaques invitent doucement à toucher */
 .pin-ring { position: relative; }
@@ -496,7 +505,7 @@ html.menu-open .topbar .btn { background: #fff; color: var(--blue); }
   background: var(--night) url("../img/poster-desktop.webp") center / cover no-repeat;
   transition: opacity 1.5s var(--ease) 0.5s, visibility 0s 2s; --p: 0;
 }
-.loader::before { content: ""; position: absolute; inset: 0; background: rgba(18, 11, 7, 0.62); }
+.loader::before { content: ""; position: absolute; inset: 0; background: rgba(18, 11, 7, 0.85); }
 .loader-logo { position: relative; width: 132px; height: 132px; }
 .loader-disc { border-radius: 50%; background: radial-gradient(circle, #fff 0 66%, transparent 67%); }
 .loader-ring { position: absolute; inset: 0; transition: --p 0.9s linear; -webkit-mask: conic-gradient(#000 calc(var(--p) * 1turn), transparent 0); mask: conic-gradient(#000 calc(var(--p) * 1turn), transparent 0); }
@@ -512,8 +521,8 @@ html.menu-open .topbar .btn { background: #fff; color: var(--blue); }
 /* ==================================================================
    MODE CLASSIQUE (sans 3D)
 ================================================================== */
-html.classic :is(.scene, .scrim, .pins, .rail, .guide, .breath, .toast, #soundBtn, .sheet-bar, .sheet-foot, .loader),
-html.no-js :is(.scene, .scrim, .pins, .rail, .guide, .breath, .toast, #soundBtn, .sheet-bar, .sheet-foot, .loader) { display: none !important; }
+html.classic :is(.scene, .scrim, .pins, .rail, .guide, .toast, #soundBtn, .sheet-bar, .sheet-foot, .loader),
+html.no-js :is(.scene, .scrim, .pins, .rail, .guide, .toast, #soundBtn, .sheet-bar, .sheet-foot, .loader) { display: none !important; }
 html.classic .topbar, html.no-js .topbar { position: sticky; background: var(--night); }
 html.classic .hero, html.no-js .hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px 64px; align-items: end; padding: 0 var(--gutter) 64px; }
 html.classic .hero::before, html.no-js .hero::before { content: ""; grid-column: 1 / -1; height: min(62vw, 74svh); margin: 0 calc(-1 * var(--gutter)); background: url("../img/poster-desktop.webp") center 42% / cover no-repeat; }
@@ -553,7 +562,6 @@ html.draft [data-todo] { outline: 2px dashed var(--peach); outline-offset: 4px; 
   .rope { top: 20px; }
   .rail-item { padding: 0; }
   .rail-item span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .breath { right: 50%; margin-right: -72px; top: 17vh; width: 144px; height: 144px; }
   .pin-text { font-size: 18px; padding: 11px 16px 10px; }
 
   html.js:not(.classic) .sheet::before {
@@ -583,7 +591,12 @@ html.draft [data-todo] { outline: 2px dashed var(--peach); outline-offset: 4px; 
   .ppack strong { font-size: 25px; }
   .opt { grid-template-columns: 1fr; padding: 14px 0 16px; }
   .chips-hint { grid-column: 1; }
-  .gallery-track img { height: 44vh; }
+  .gallery-track img { height: 30vh; min-height: 220px; }
+  html[data-station="nageurs"] .pin-text { font-size: 15px; padding: 10px 12px 9px; }
+  .hero-coach { margin-top: 14px; gap: 12px; }
+  .hero-face { width: 54px; height: 54px; }
+  .hero-coach b { font-size: 18px; }
+  .hero-coach small { font-size: 15px; }
   .panel > .btn { width: 100%; }
   .sheet-nav { min-height: 58px; padding: 0 var(--pad); font-size: 16px; gap: 10px; }
 }
@@ -592,7 +605,7 @@ html.draft [data-todo] { outline: 2px dashed var(--peach); outline-offset: 4px; 
 }
 @media (max-width: 900px) and (max-height: 700px) { .caption { font-size: 16px; } }
 
+/* transition: none (et non 0,01 ms) : sinon la fiche reste « cachée » un instant et ne reçoit pas le focus */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
-  .breath { display: none; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
 }

@@ -6,7 +6,7 @@ Site vitrine immersif pour MyLizaSwim : Maliza Grace-Emmy (« Emmy »), maître-
 
 Le nom fait partie du lieu. À l'accueil, il n'y a pas de bandeau de titre posé sur une image : « Bienvenue chez MYLIZA SWIM » est une enseigne lumineuse accrochée dans l'arche, avec la promesse « Se sentir libre dans l'eau » sur la poutre. On passe dessous pour entrer.
 
-Trois lieux en pierre claire, bois et émail bleu : **le salon**, **la piscine** (vue dans l'axe, puis un passage sous l'eau) et **la terrasse** au couchant, autour du feu.
+Trois lieux en pierre claire, bois et émail bleu : **le salon**, **la piscine** (vue dans l'axe, puis un passage juste sous la surface, l'échelle à portée de main) et **la terrasse** au couchant, autour du feu.
 
 | # | Où | Objet à toucher | Fiche |
 |---|---|---|---|
@@ -126,6 +126,9 @@ Le maillage du dauphin et une partie des matières ont été générés avec Hig
 ## Choix de design
 
 - **Typographie** : titres, plaques et boutons en League Spartan, la police libre la plus proche des lettres du logo ; texte courant dans la police du système (SF Pro sur Apple, Inter ailleurs). Les métriques verticales de League Spartan ont été retouchées pour que les capitales tombent au milieu des plaques.
+- **Deux couleurs, deux rôles** : le bleu fait visiter (plaques, étapes), la terre cuite fait réserver (bouton du haut, dernière étape). Dans une fiche, le bouton est blanc.
+- **Emmy dès l'entrée** : son portrait dans l'anneau du logo, à côté de la phrase d'accueil ; un appui ouvre sa fiche.
+- **Traces d'un vrai cours** : claquettes d'enfant et lunettes près de l'échelle, sac au logo au bout du banc.
 - **Plaques émaillées** : fond plein, filet intérieur, angles droits, comme les panneaux des anciennes piscines. Rien n'est arrondi, sauf l'anneau du logo.
 - **Couleurs** : bleu Majorelle `#2F39DA`, orange `#D4713D`. Avec du texte blanc, l'orange du logo n'atteint pas le contraste AA (3,4:1) : les fiches orange utilisent une terre cuite plus profonde, `#A34719`.
 - **Logo** : le petit « SWIM » a été redessiné plus lisible (`blender/brand.py`) ; les proportions de MYLIZA sont celles d'origine.

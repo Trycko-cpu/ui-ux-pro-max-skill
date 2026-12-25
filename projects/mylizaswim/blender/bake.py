@@ -63,6 +63,9 @@ def run(out, zone, spp=36, vspp=96):
     # mobilier
     if VC:
         mv = meta(VC); j = join(VC, 'vc'); L = bake_vertex(j, vspp); res['vc'] = arrays(j, mv, L); print(zone, 'sommets', len(L), round(time.time() - t0), 's', flush=True)
+    if os.environ.get('MLS_MOBILIER'):   # retouche rapide : seul le mobilier est recalculé, le reste de la cuisson précédente est gardé
+        f = os.path.join(out, f'raw_{zone}.npz'); old = {k: v for k, v in np.load(f, allow_pickle=True).items() if not k.startswith('vc__')}
+        np.savez(f, **old, **{f'vc__{a}': v for a, v in res['vc'].items()}); print(zone, 'mobilier seul', round(time.time() - t0), 's', flush=True); return
     if F:   # feuillages : double décalé, éclairé des deux côtés, qui ne fait pas d'ombre
         mf = meta(F); cp = []
         for o in F: q = o.copy(); q.data = o.data.copy(); sc.collection.objects.link(q); cp.append(q)

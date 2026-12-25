@@ -169,7 +169,7 @@ def hall():
     for s in (-1, 1):
         for z in (-2.5, -10.5, -14.5): lounger(s * 7.75, z, s)
         side_table(s * 7.75, -12.5)
-        plantpot((s * 8.2, 0, 2.6), 1.25, 11, 3 + s); plantpot((s * 2.2, 0, F + .5), .78, 9, 9 + s)
+        plantpot((s * 8.2, 0, 2.6), 1.25, 15, 3 + s); plantpot((s * 2.2, 0, F + .5), .78, 17, 9 + s)
     # douche de plage
     with ctx(kind='vc'):
         tube([(-5.55, 0, 2.7), (-5.55, 1.6, 2.7), (-5.55, 2.2, 2.7), (-5.42, 2.36, 2.55), (-5.3, 2.34, 2.4)], .02, 'brass', 12)
@@ -222,13 +222,68 @@ def plantpot(c, sc=1.0, n=10, seed=0, pot='travertine', kind='vc'):
     r = random.Random(seed * 13 + 5); x, y, z = c
     lathe(c, [(0, 0), (.2 * sc, 0), (.24 * sc, .03), (.27 * sc, .3 * sc), (.28 * sc, .46 * sc), (.265 * sc, .48 * sc), (.24 * sc, .45 * sc), (0, .42 * sc)], pot, 44, flute=22, fdepth=.014, kind='vc')
     leaves = []
-    for i in range(n):
-        a = i * 2.399 + r.uniform(-.3, .3); up = r.uniform(.75, 1.45) * sc * (1.15 - .4 * i / n); out = r.uniform(.14, .42) * sc * (.5 + i / n)
-        b = (x + math.cos(a) * .05 * sc, y + .43 * sc, z + math.sin(a) * .05 * sc); t = (x + math.cos(a) * out, y + .43 * sc + up, z + math.sin(a) * out)
-        m = (b[0] * .75 + t[0] * .25, b[1] * .45 + t[1] * .55, b[2] * .75 + t[2] * .25)
-        tube([b, m, t], .011 * sc, 'stem', 6, 4, kind='vc')
-        leaves.append((t, (math.cos(a) * .75, .75, math.sin(a) * .75), r.uniform(.55, .8) * sc, r.uniform(.22, .32) * sc, r.uniform(1.0, 1.7)))
+    for i in range(n):   # du cœur (dressé) vers le bord (retombant) : la touffe est pleine, les tiges se courbent
+        q = i / max(1, n - 1); a = i * 2.399 + r.uniform(-.25, .25); ca, sa = math.cos(a), math.sin(a)
+        up = sc * (1.32 - .92 * q + r.uniform(-.10, .10)); out = sc * (.07 + .40 * q + r.uniform(-.03, .05))
+        b = (x + ca * .07 * sc, y + .43 * sc, z + sa * .07 * sc); t = (x + ca * out, y + .43 * sc + up, z + sa * out)
+        m = (b[0] * .82 + t[0] * .18, b[1] * .42 + t[1] * .58, b[2] * .82 + t[2] * .18)
+        tube([b, m, t], .010 * sc, 'stem', 7, 7, kind='vc')
+        lean = .35 + .75 * q
+        leaves.append((t, (ca * lean, 1.05 - .45 * q, sa * lean), r.uniform(.62, .86) * sc, r.uniform(.27, .36) * sc, r.uniform(1.5, 2.3)))
     bigleaf(leaves)
+
+
+# ================================================================== LES TRACES D'UN COURS
+def goggles(c, ry, lens='blue', strap='orange', sc=1.0):
+    """petites lunettes de piscine posées à plat"""
+    M = place(c, (0, ry, 0)); W = lambda x, y, z: tuple(M @ V(x * sc, y * sc, z * sc)); S_ = lambda P: [(p[0], p[2], -p[1]) for p in P]
+    for sx in (-1, 1):
+        ring = [W(sx * .040 + math.cos(t) * .031, .017 + abs(math.cos(t)) * .003, math.sin(t) * .022) for t in np.linspace(0, TAU, 25)]
+        tube(S_(ring), .0065 * sc, strap, 8, raw=True)
+        o = soft((0, 0, 0), (.052 * sc, .014 * sc, .034 * sc), lens, .012 * sc, .004 * sc, sub=4); o.data.transform(place(S_([W(sx * .040, .018, 0)])[0], (0, ry, 0)))
+    tube(S_([W(-.010, .02, .004), W(0, .024, .006), W(.010, .02, .004)]), .004 * sc, strap, 8, 5)
+    tube(S_([W(.071, .012, 0), W(.115, .008, -.035), W(.10, .006, -.11), W(.0, .006, -.145), W(-.105, .006, -.10), W(-.115, .008, -.03), W(-.071, .012, 0)]), .0042 * sc, strap, 8, 8)
+
+
+def flipflops(c, ry, sole='blue', strap='orange', L=.17):
+    """claquettes d'enfant, la paire un peu de travers"""
+    for sx, r2 in ((-1, .10), (1, -.22)):
+        M = place((c[0] + sx * .056 * math.cos(ry), c[1], c[2] - sx * .056 * math.sin(ry)), (0, ry + r2, 0))
+        out = [(math.cos(t) * (.030 + .009 * max(0, math.sin(t))) + sx * -.004 * math.sin(t), math.sin(t) * L / 2) for t in np.linspace(0, TAU, 33)[:-1]]
+        plate([out], .017, sole, M @ Matrix.Translation((0, 0, .009)), bevel=.004)
+        P = [tuple(M @ V(*q)) for q in ((-.036, .012, -.012), (-.022, .040, -.024), (.022, .040, -.024), (.036, .012, -.012))]
+        tube([(p[0], p[2], -p[1]) for p in P], .0085, strap, 8, 7)
+
+
+def dolphin_gap(pieces, R):
+    """le logo est un disque en deux morceaux : le dauphin est le vide entre leurs bords intérieurs"""
+    out = []
+    for o in pieces:
+        n = len(o); inn = [math.hypot(*q) < R * .955 for q in o]; k = next(i for i in range(n) if inn[i] and not inn[i - 1])
+        run = [o[k - 1]]
+        while inn[k % n]: run.append(o[k % n]); k += 1
+        out += run + [o[k % n]]
+    return out
+
+
+def lesson_things():
+    with ctx(kind='vc'):
+        # au pied de l'échelle : les claquettes d'un enfant, ses lunettes sur la margelle
+        flipflops((-5.02, .085, -3.12), math.pi / 2 + .12)
+        goggles((-4.62, .032, -2.78), -.7, 'blue', 'orange', 1.25)
+        # au bout du banc : le sac de piscine au logo
+        lathe((4.98, 0, -10.62), [(0, .004), (.165, .004), (.182, .02), (.188, .12), (.190, .26), (.178, .33), (.150, .375), (.118, .392), (.105, .398), (0, .392)], 'terry_white', 48, flute=16, fdepth=.004, smooth=60)
+        tor_h((4.98, .395, -10.62), .108, .011, 'orange')
+        tube([(4.98 - .13, .30, -10.62 + .13), (4.80, .47, -10.52), (4.86, .55, -10.62), (4.98 - .06, .42, -10.70)], .009, 'orange', 8, 8)
+        D_ = lambda d: place((4.98 - d * .836, .19, -10.62 + d * .548), (0, -math.pi / 2 + .58, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'X')
+        L_ = logo(MARK[0][1], MARK_BOX, .23, 2); R_ = max(math.hypot(*q) for o in L_ for q in o)
+        plate([dolphin_gap(L_, R_)], .006, 'cream', D_(.1935))   # le dauphin, plein, à fleur du disque
+        plate(L_, .006, 'blue', D_(.1935))
+        goggles((4.98, .475, -11.83), 1.2, 'ink', 'blue', 1.1)
+
+
+def tor_h(c, R, r, mat):
+    lathe(c, [(R + math.cos(t / 10 * TAU) * r, math.sin(t / 10 * TAU) * r) for t in range(11)], mat, 32, smooth=180)
 
 
 # ================================================================== LES OBJETS QUI OUVRENT LES FICHES
@@ -283,9 +338,10 @@ def stations():
     with ctx(group='tarifs'):
         for z in (-13.0, -11.4): box((5.0, .2, z), (.42, .4, .16), 'travertine', .02, 3)
         box((5.0, .435, -12.2), (.52, .07, 2.25), 'walnut', .018, 3)
-        for n, z in ((1, -11.48), (2, -12.18), (3, -12.88)):
+        for n, z in ((3, -11.48), (2, -12.18), (1, -12.88)):
             for k, m in enumerate((['terry_white'], ['terry_white', 'terry_blue'], ['terry_white', 'terry_orange', 'terry_blue'])[n - 1]):
                 towel((5.0, .472 + k * .078, z), (.36, .46), m, math.pi / 2 + (.05 if k % 2 else -.03), seed=k + n)
+    lesson_things()
     # ---- Avis : cadre de l'écran
     PIVOT['avis'] = (-4.4, 1.87, -20)
     with ctx(group='avis', kind='vc'):

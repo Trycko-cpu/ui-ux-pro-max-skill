@@ -32,7 +32,7 @@ const PHOTOS = [
   { src: 'assets/img/cours/04.webp', w: 337, h: 420, alt: 'Emmy et son groupe d\'enfants en route vers la piscine' },
 ];
 const DUR = { 30: 'de 30 minutes', 60: 'd\'une heure' };
-const UNIT = { 30: 'les 30 min', 60: 'l\'heure' };
+const UNIT = { 30: 'les 30 min*', 60: 'l\'heure*' };
 
 /* ------------------------------------------------------------------
    Les étapes. cam / look = position et cible de la caméra, fov = focale,
@@ -44,8 +44,8 @@ const UNIT = { 30: 'les 30 min', 60: 'l\'heure' };
 const STATIONS = [
   {
     id: 'accueil', label: 'Accueil', title: 'Accueil', pin: 'Entrer',
-    cam: [0, 1.35, 9.5], look: [0, 1.9, 0], fov: 50,
-    camM: [0, 1.35, 9.9], lookM: [0, 1.62, 0], fovM: 60,
+    cam: [0, 0.85, 9.5], look: [0, 2.05, 0], fov: 50,
+    camM: [0, 0.85, 9.9], lookM: [0, 1.72, 0], fovM: 60,
     light: [0, 1.9, 3.2, 4.6], dusk: [0.34, 0.32, 0.42],
     dolphin: [0, -3.0],
     line: 'Bienvenue chez MyLizaSwim.',
@@ -64,33 +64,33 @@ const STATIONS = [
     cam: [1.2, 1.9, -3.0], look: [4.9, 1.85, -7.7], fov: 44,
     camM: [0.8, 2.0, -2.6], lookM: [5.0, 1.7, -7.6], fovM: 56,
     light: [5.0, 1.4, -7.6, 3.4], dusk: [0.3, 0.29, 0.42],
-    dolphin: [2.5, -5.4],
+    dolphin: [2.7, -10.2],
     line: 'La place d\'Emmy, quand elle n\'est pas dans l\'eau avec vous.',
   },
   {
     id: 'nageurs', label: 'Pour qui ?', pin: 'Pour qui ?', title: 'Pour qui ?', cta: 'Trouver mon cours',
     cam: [0, 1.35, -6.6], look: [0, 1.95, 3.0], fov: 50,
-    camM: [0, 1.5, -8.2], lookM: [0, 1.5, 3.0], fovM: 62,
+    camM: [0, 1.6, -11.2], lookM: [0, 1.5, 3.0], fovM: 60,
     light: [0, 0.6, 0.6, 4.6], dusk: [0.36, 0.34, 0.48],
-    dolphin: [-2.2, -1.9],
+    dolphin: [-2.2, -1.9], dolphinM: [-0.8, -4.4],
     line: 'Un plot par âge : bébés nageurs, enfants, ados et adultes.',
   },
   {
-    // la caméra passe sous la surface : le dauphin fait sa ronde autour de l'échelle
+    // la caméra glisse juste sous la surface, l'échelle à portée de main ; le dauphin fait sa ronde
     id: 'premier-cours', label: 'Le premier cours', title: 'Le premier cours', cta: 'Voir le déroulé',
-    cam: [-0.7, -0.9, -7.0], look: [-3.2, -0.62, -3.0], fov: 46,
-    camM: [-0.5, -0.92, -7.6], lookM: [-3.1, -0.62, -3.1], fovM: 58,
+    cam: [-1.0, -0.5, -6.3], look: [-3.2, -0.5, -3.0], fov: 50,
+    camM: [-1.6, -0.5, -6.6], lookM: [-3.3, -0.42, -3.1], fovM: 58,
     light: [-2.8, -0.8, -3.6, 5], dusk: [0.5, 0.55, 0.8],
-    orbit: { c: [-2.5, -0.85, -3.7], r: 0.75 },
-    line: 'On passe sous l\'eau, sans se presser. C\'est ici que commence le premier cours.',
+    orbit: { c: [-2.65, -0.8, -3.55], r: 0.65 },
+    line: 'Le premier cours commence ici, à l\'échelle. On entre dans l\'eau à votre rythme.',
   },
   {
     id: 'tarifs', label: 'Tarifs', title: 'Tarifs', cta: 'Voir les tarifs',
-    cam: [2.4, 1.8, -9.2], look: [5.0, 0.55, -12.3], fov: 42,
+    cam: [2.2, 1.9, -8.8], look: [4.5, 0.5, -12.5], fov: 44,
     camM: [2.0, 2.0, -8.6], lookM: [5.0, 0.5, -12.3], fovM: 52,
     light: [5.0, 0.7, -12.2, 3.0], dusk: [0.3, 0.29, 0.42],
-    dolphin: [2.6, -11.0],
-    line: 'Une pile de serviettes par formule : seul, à deux ou à trois.',
+    dolphin: [2.3, -13.2],
+    line: 'Seul, à deux ou à trois. Dès 35 € les 30 minutes.',
   },
   {
     id: 'avis', label: 'Avis', title: 'Avis des parents', pin: 'Avis des parents', cta: 'Lire les avis',
