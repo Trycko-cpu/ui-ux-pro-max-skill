@@ -491,7 +491,7 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
   })();
 
   const anchors = {
-    accueil: v3(0, 0.02, 3.3),
+    accueil: v3(0, 0.02, 1.9),
     nageurs: v3(0, 1.3, 0.6), 'nageurs:aquababy': v3(2.5, 0.98, 0.6), 'nageurs:enfants': v3(0, 0.98, 0.6), 'nageurs:adultes': v3(-2.5, 0.98, 0.6),
     methode: v3(0, 0.95, -7.7), 'methode:sensation': v3(-2.5, 0.42, -7.2), 'methode:expression': v3(0, 0.42, -7.7), 'methode:application': v3(2.5, 0.42, -7.2),
     coach: v3(5, 2.6, -7.6), 'premier-cours': v3(-3.62, 1.12, -3.3), tarifs: v3(5, 0.98, -12.2), avis: v3(-4.4, 2.52, -19.86), faq: v3(4.7, 2.3, -19.9),
