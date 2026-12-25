@@ -2,6 +2,8 @@
    MyLizaSwim — orchestration : caméra, défilement, mascotte, panneaux
 ================================================================== */
 
+import { count, hop, listen, play, slide, split, unfold, watchSlides } from './motion.js';
+
 /* ------------------------------------------------------------------
    À COMPLÉTER AVANT MISE EN LIGNE
 ------------------------------------------------------------------- */
@@ -24,84 +26,103 @@ const PRICES = {
 const GROUP = { 1: 'Solo', 2: 'Duo', 3: 'Trio' };
 // photos des cours : visages des enfants floutés avant publication (voir README)
 const PHOTOS = [
-  { src: 'assets/img/cours/01.webp', w: 747, h: 420, alt: 'Emmy dans l\'eau avec une élève, au bord du bassin' },
-  { src: 'assets/img/cours/02.webp', w: 336, h: 420, alt: 'Un élève nage le crawl, tracté par un élastique de résistance' },
-  { src: 'assets/img/cours/05.webp', w: 236, h: 420, alt: 'Emmy au bord du bassin, une planche sous le bras' },
+  { src: 'assets/img/cours/01.webp', w: 1600, h: 900, focus: '100%', alt: 'Emmy dans l\'eau avec une élève, au bord du bassin' },
+  { src: 'assets/img/cours/02.webp', w: 720, h: 900, alt: 'Un élève nage le crawl, tracté par un élastique de résistance' },
+  { src: 'assets/img/cours/05.webp', w: 506, h: 900, alt: 'Emmy au bord du bassin, une planche sous le bras' },
   { src: 'assets/img/cours/04.webp', w: 337, h: 420, alt: 'Emmy et son groupe d\'enfants en route vers la piscine' },
 ];
 const DUR = { 30: 'de 30 minutes', 60: 'd\'une heure' };
 const UNIT = { 30: 'les 30 min', 60: 'l\'heure' };
 
 /* ------------------------------------------------------------------
-   Les étapes. cam / look = position et cible de la caméra,
-   camM / lookM = variantes mobile, fov / fovM = focale propre à l'étape,
+   Les étapes. cam / look = position et cible de la caméra, fov = focale,
+   camM / lookM / fovM = variantes pour écran vertical,
    dolphin = [x, z] dans l'eau, orbit = ronde sous l'eau.
+   light = la régie : où tombe la lumière [x, y, z, rayon] et la pénombre
+   du reste du lieu (rouge, vert, bleu ; 1 = pleine lumière).
 ------------------------------------------------------------------- */
 const STATIONS = [
   {
-    id: 'accueil', label: 'Accueil', title: 'Bienvenue', cta: 'Commencer la visite',
-    cam: [1.6, 1.9, 13.3], look: [-0.4, 1.2, 3.0], camM: [0.8, 1.9, 13.6], lookM: [-0.6, 1.15, 3.0],
+    id: 'accueil', label: 'Accueil', title: 'Accueil', pin: 'Entrer',
+    cam: [0, 1.35, 9.5], look: [0, 1.9, 0], fov: 50,
+    camM: [0, 1.35, 9.9], lookM: [0, 1.62, 0], fovM: 60,
+    light: [0, 1.9, 3.2, 4.6], dusk: [0.34, 0.32, 0.42],
     dolphin: [0, -3.0],
-    line: 'Faites défiler pour entrer dans la piscine. Chaque objet du bassin ouvre une fiche.',
+    line: 'Bienvenue chez MyLizaSwim.',
   },
   {
     // vue axiale, à hauteur d'homme, comme en entrant dans le hall
     id: 'methode', label: 'Ma méthode', title: 'Ma méthode', cta: 'Voir la méthode',
-    cam: [0, 1.75, 2.3], look: [0, 1.15, -14], camM: [0, 1.85, 0.2], lookM: [0, 0.95, -14],
-    fov: 50, fovM: 72,
+    cam: [0, 1.75, 2.3], look: [0, 1.15, -14], fov: 50,
+    camM: [0, 1.85, 1.6], lookM: [0, 1.1, -14], fovM: 70,
+    light: [0, 0.4, -7.5, 9], dusk: [0.55, 0.52, 0.66],
     dolphin: [0, -4.6],
     line: 'Sensation, Expression, Application. Cliquez pour en savoir plus sur la méthode MyLizaSwim.',
   },
   {
     id: 'coach', label: 'Votre coach', title: 'Votre coach', cta: 'Rencontrer Emmy',
-    cam: [1.2, 2.5, -3.2], look: [5.0, 1.6, -7.7], camM: [0.6, 3.0, -2.2], lookM: [5.0, 1.5, -7.6],
+    cam: [1.2, 1.9, -3.0], look: [4.9, 1.85, -7.7], fov: 44,
+    camM: [0.8, 2.0, -2.6], lookM: [5.0, 1.7, -7.6], fovM: 56,
+    light: [5.0, 1.4, -7.6, 3.4], dusk: [0.3, 0.29, 0.42],
     dolphin: [2.5, -5.4],
-    line: 'Voici la chaise d\'Emmy. Découvrez qui vous accompagnera dans l\'eau.',
+    line: 'La place d\'Emmy, quand elle n\'est pas dans l\'eau avec vous.',
   },
   {
-    id: 'nageurs', label: 'Pour qui ?', pin: 'Pour qui ?', title: 'Pour qui ?', cta: 'Voir les cours',
-    cam: [0, 1.5, -5.6], look: [0, 0.55, 0.9], camM: [0, 2.9, -9.4], lookM: [0, 0.45, 0.9],
-    dolphin: [-2.2, -1.0],
-    line: 'Un plot par âge : bébés nageurs, enfants, ados et adultes. Choisissez le vôtre.',
+    id: 'nageurs', label: 'Pour qui ?', pin: 'Pour qui ?', title: 'Pour qui ?', cta: 'Trouver mon cours',
+    cam: [0, 1.35, -6.6], look: [0, 1.95, 3.0], fov: 50,
+    camM: [0, 1.5, -8.2], lookM: [0, 1.5, 3.0], fovM: 62,
+    light: [0, 0.6, 0.6, 4.6], dusk: [0.36, 0.34, 0.48],
+    dolphin: [-2.2, -1.9],
+    line: 'Un plot par âge : bébés nageurs, enfants, ados et adultes.',
   },
   {
     // la caméra passe sous la surface : le dauphin fait sa ronde autour de l'échelle
     id: 'premier-cours', label: 'Le premier cours', title: 'Le premier cours', cta: 'Voir le déroulé',
-    cam: [-0.7, -0.9, -7.0], look: [-3.2, -0.62, -3.0], camM: [-0.5, -0.95, -7.6], lookM: [-3.1, -0.62, -3.1],
+    cam: [-0.7, -0.9, -7.0], look: [-3.2, -0.62, -3.0], fov: 46,
+    camM: [-0.5, -0.92, -7.6], lookM: [-3.1, -0.62, -3.1], fovM: 58,
+    light: [-2.8, -0.8, -3.6, 5], dusk: [0.5, 0.55, 0.8],
     orbit: { c: [-2.5, -0.85, -3.7], r: 0.75 },
-    line: 'On passe sous l\'eau. C\'est ici que commence le premier cours.',
+    line: 'On passe sous l\'eau, sans se presser. C\'est ici que commence le premier cours.',
   },
   {
     id: 'tarifs', label: 'Tarifs', title: 'Tarifs', cta: 'Voir les tarifs',
-    cam: [2.4, 2.0, -9.2], look: [5.0, 0.55, -12.3], camM: [1.8, 2.8, -8.4], lookM: [5.0, 0.5, -12.3],
+    cam: [2.4, 1.8, -9.2], look: [5.0, 0.55, -12.3], fov: 42,
+    camM: [2.0, 2.0, -8.6], lookM: [5.0, 0.5, -12.3], fovM: 52,
+    light: [5.0, 0.7, -12.2, 3.0], dusk: [0.3, 0.29, 0.42],
     dolphin: [2.6, -11.0],
-    line: 'Sur le banc, une pile de serviettes par formule : seul, à deux ou à trois.',
+    line: 'Une pile de serviettes par formule : seul, à deux ou à trois.',
   },
   {
-    id: 'avis', label: 'Avis', title: 'Avis', cta: 'Lire les avis',
-    cam: [-1.2, 1.9, -14.0], look: [-4.7, 1.85, -19.9], camM: [-0.6, 2.2, -12.6], lookM: [-4.7, 1.8, -19.9],
+    id: 'avis', label: 'Avis', title: 'Avis des parents', pin: 'Avis des parents', cta: 'Lire les avis',
+    cam: [-1.7, 1.75, -14.6], look: [-4.2, 1.85, -19.9], fov: 40,
+    camM: [-1.4, 1.85, -13.0], lookM: [-4.3, 1.8, -19.9], fovM: 50,
+    light: [-4.4, 1.8, -19.4, 3.6], dusk: [0.32, 0.3, 0.42],
     dolphin: [-2.5, -13.8],
-    line: 'Sur l\'écran défilent les messages des parents.',
+    line: 'Ce que les parents écrivent à Emmy après les cours.',
   },
   {
-    id: 'faq', label: 'Questions', pin: 'Questions fréquentes', title: 'Questions fréquentes', cta: 'Voir les questions',
-    cam: [1.4, 1.75, -15.4], look: [4.7, 1.45, -19.9], camM: [0.8, 2.0, -14.4], lookM: [4.7, 1.4, -19.9],
+    id: 'faq', label: 'Questions', pin: 'Questions fréquentes', title: 'Questions fréquentes', cta: 'Lire les réponses',
+    cam: [1.4, 1.7, -15.0], look: [4.5, 1.7, -19.9], fov: 44,
+    camM: [1.0, 1.8, -14.4], lookM: [4.7, 1.4, -19.9], fovM: 52,
+    light: [4.6, 1.5, -19.4, 3.8], dusk: [0.32, 0.3, 0.42],
     dolphin: [2.5, -14.2],
-    line: 'Les questions qu\'on pose le plus souvent à Emmy, avec ses réponses.',
+    line: 'Une hésitation ? La\u00a0réponse est sans doute ici.',
   },
   {
     id: 'reserver', label: 'Réserver', title: 'Réserver', cta: 'Choisir mon cours',
-    cam: [0.7, 1.7, -23.2], look: [-0.6, 0.7, -31.5], camM: [0.5, 2.0, -22.4], lookM: [-0.5, 0.7, -31.5],
+    cam: [0.7, 1.7, -23.2], look: [-0.6, 0.7, -31.5], fov: 46,
+    camM: [0.3, 1.8, -22.6], lookM: [-0.5, 0.8, -31.5], fovM: 60,
+    light: [-0.8, 0.8, -28.4, 9], dusk: [0.62, 0.6, 0.72],
     dolphin: [0, -10.0],
-    line: 'La visite est terminée. Choisissez votre cours, Emmy vous recontacte pour fixer la date.',
+    line: 'La visite se termine au coin du feu. Choisissez votre cours, Emmy vous recontacte pour fixer la date.',
   },
 ];
 const N = STATIONS.length;
 const idxOf = (id) => STATIONS.findIndex((s) => s.id === id);
 
 const SUBPINS = {
-  methode: [['sensation', 'Sensation', 'S'], ['expression', 'Expression', 'E'], ['application', 'Application', 'A']],
-  nageurs: [['aquababy', 'Bébés nageurs', '1'], ['enfants', 'Enfants', '2'], ['adultes', 'Ados et adultes', '3']],
+  methode: [['sensation', 'Sensation'], ['expression', 'Expression'], ['application', 'Application']],
+  nageurs: [['aquababy', 'Bébés nageurs'], ['enfants', 'Enfants'], ['adultes', 'Ados et adultes']],
 };
 
 const EASTER = [
@@ -115,7 +136,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let classicReady = false; // déclaré tôt : initClassic() peut être appelé dès le chargement
-const fmt = (n) => `${n} €`;
+const fmt = (n) => `${n}\u00a0€`;
 
 $('#year').textContent = new Date().getFullYear();
 
@@ -129,59 +150,58 @@ function selectTab(key) {
   if (card) setTimeout(() => card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' }), 350);
 }
 
-// --- bandeau photo de la fiche Avis : une photo à la fois, boutons précédent / suivant,
-//     glisser au doigt ; avance seule toutes les 5 s tant que personne n'y touche
-if (PHOTOS.length) {
-  const gal = $('#gallery'), track = $('.gallery-track', gal), count = $('.gallery-count', gal);
-  track.innerHTML = PHOTOS.map((p) => `<img src="${p.src}" alt="${p.alt}" width="${p.w}" height="${p.h}" loading="lazy" decoding="async">`).join('');
-  gal.hidden = false;
-  const imgs = $$('img', track);
-  const current = () => {
-    const mid = track.scrollLeft + track.clientWidth / 2;
-    let best = 0, d = Infinity;
-    imgs.forEach((im, i) => { const c = im.offsetLeft + im.offsetWidth / 2, dd = Math.abs(c - mid); if (dd < d) { d = dd; best = i; } });
-    return best;
-  };
-  const show = (i) => {
-    const im = imgs[(i + imgs.length) % imgs.length];
-    track.scrollTo({ left: im.offsetLeft - (track.clientWidth - im.offsetWidth) / 2, behavior: reduceMotion ? 'auto' : 'smooth' });
-  };
-  // la photo affichée est retenue (et non déduite pendant l'animation) ; recalée quand le doigt la change
+// --- carrousels de la fiche Avis (photos, messages) : flèches, glisser au doigt ;
+//     avancent seuls tant que personne n'y touche
+function carousel(root, items, label, every) {
+  const track = $('.track', root), live = $('[aria-live]', root);
+  const n = items.length;
   let idx = 0, settle = 0, touched = false;
-  const label = () => { count.textContent = `${idx + 1} / ${imgs.length}`; };
-  const go = (i) => { idx = (i + imgs.length) % imgs.length; show(idx); label(); };
-  const stop = () => { touched = true; };
-  $('.gallery-prev', gal).addEventListener('click', () => { stop(); go(idx - 1); });
-  $('.gallery-next', gal).addEventListener('click', () => { stop(); go(idx + 1); });
-  ['pointerdown', 'wheel', 'keydown'].forEach((ev) => track.addEventListener(ev, stop, { passive: true }));
-  track.addEventListener('scroll', () => {
-    clearTimeout(settle);
-    settle = setTimeout(() => { idx = current(); label(); }, 180);
-  }, { passive: true });
-  label();
-  if (!reduceMotion) {
-    setInterval(() => {
-      // seulement si le bandeau est à l'écran et que personne ne l'a touché
-      if (touched || document.hidden || !gal.offsetParent) return;
-      const r = gal.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) return;
-      go(idx + 1);
-    }, 5000);
-  }
+  const centre = (el) => el.offsetLeft + el.offsetWidth / 2;
+  // position réelle visée : les derniers éléments ne peuvent pas toujours être centrés
+  const target = (i) => Math.max(0, Math.min(centre(items[i]) - track.clientWidth / 2, track.scrollWidth - track.clientWidth));
+  const nearest = () => {
+    const mid = track.scrollLeft + track.clientWidth / 2;
+    return items.reduce((best, el, i) => (Math.abs(centre(el) - mid) < Math.abs(centre(items[best]) - mid) ? i : best), 0);
+  };
+  // l'élément affiché est retenu (et non déduit pendant l'animation) ; recalé quand le doigt le change
+  const go = (i, say) => {
+    idx = (i + n) % n;
+    track.scrollTo({ left: target(idx), behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (say) live.textContent = `${label} ${idx + 1} sur ${n}`;
+  };
+  $('.arrow-prev', root).addEventListener('click', () => { touched = true; go(idx - 1, true); });
+  $('.arrow-next', root).addEventListener('click', () => { touched = true; go(idx + 1, true); });
+  ['pointerdown', 'wheel', 'keydown'].forEach((ev) => track.addEventListener(ev, () => { touched = true; }, { passive: true }));
+  track.addEventListener('scroll', () => { clearTimeout(settle); settle = setTimeout(() => { if (Math.abs(track.scrollLeft - target(idx)) > 4) idx = nearest(); }, 180); }, { passive: true });
+  if (reduceMotion) return;
+  setInterval(() => {
+    if (touched || document.hidden || !root.offsetParent) return;
+    const box = root.getBoundingClientRect();
+    if (box.bottom > 0 && box.top < innerHeight) go(idx + 1);
+  }, every);
 }
+if (PHOTOS.length) {
+  const gal = $('#gallery');
+  $('.track', gal).innerHTML = PHOTOS.map((p) => `<img src="${p.src}" alt="${p.alt}" width="${p.w}" height="${p.h}"${p.focus ? ` style="object-position:${p.focus} 50%"` : ''} loading="lazy" decoding="async">`).join('');
+  gal.hidden = false;
+  carousel(gal, $$('img', gal), 'Photo', 6000);
+}
+carousel($('#quotes'), $$('#quotes figure'), 'Message', 8000);
 
 // --- tarifs : bascule 30 minutes / 1 heure
 let dur = 60;
 function renderPrices(animate = true) {
   const cols = $('#priceCols');
+  const before = $$('b[data-v]', cols).map((b) => Number(b.dataset.v));
   cols.innerHTML = [1, 2, 3].map((n) => {
     const p = PRICES[n][dur];
-    return `<div class="pcol"><span class="pdots" aria-hidden="true">${'<i></i>'.repeat(n)}</span><h3>${GROUP[n]}</h3>
-      <p class="pwho">${n} personne${n > 1 ? 's' : ''}</p><p class="pbig">${p[1]}<small>€</small></p><p class="punit">${UNIT[dur]}</p>
-      <dl><div><dt>10 leçons</dt><dd>${fmt(p[10])}</dd></div></dl></div>`;
+    return `<div class="pcol"><h3>${GROUP[n]}</h3><p class="pwho">${n}&nbsp;personne${n > 1 ? 's' : ''}</p>
+      <p class="pbig"><b data-v="${p[1]}">${p[1]}</b><small>€</small></p><p class="punit">${UNIT[dur]}</p>
+      <p class="ppack"><span>10&nbsp;leçons</span> <strong><b data-v="${p[10]}">${p[10]}</b>\u00a0€</strong></p></div>`;
   }).join('');
   $$('#tarifs .toggle button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.dur) === dur)));
-  if (animate) { cols.classList.remove('is-swap'); void cols.offsetWidth; cols.classList.add('is-swap'); }
+  slide($('#tarifs .toggle'));
+  if (animate) $$('b[data-v]', cols).forEach((b, i) => count(b, Number(b.dataset.v), before[i]));
 }
 $('#tarifs .toggle').addEventListener('click', (e) => {
   const b = e.target.closest('[data-dur]');
@@ -213,7 +233,9 @@ function setBooking(patch = {}) {
   $('#communeField').hidden = booking.p !== 1;
   const { what, price } = bookingSummary();
   $('#bookWhat').textContent = what;
-  $('#bookPrice').textContent = fmt(price);
+  $$('#bookForm .chips').forEach(slide);
+  count($('#bookPrice'), price);
+  $('#bookLive').textContent = `${what}, ${fmt(price)}`;
   if (CONFIG.whatsapp) {
     const who = $('#f-name').value.trim();
     const commune = booking.p === 1 ? $('#f-commune').value.trim() : '';
@@ -250,18 +272,27 @@ form.addEventListener('submit', async (e) => {
     if (!good) el.setAttribute('aria-describedby', err.slice(1)); else el.removeAttribute('aria-describedby');
     if (!good && !firstBad) firstBad = el;
   });
-  if (firstBad) { firstBad.focus(); return; }
+  if (firstBad) {
+    firstBad.focus();
+    play(firstBad.closest('.field, .consent'), [0, -7, 6, -4, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 460, easing: 'ease-out' });
+    return;
+  }
   const { what, price } = bookingSummary();
   const data = { ...Object.fromEntries(new FormData(form)), cours: what, prix: fmt(price) };
   if (booking.p !== 1) delete data.commune;
   const first = data.name.trim().split(/\s+/)[0];
   let sent = false;
+  const sendBtn = $('button[type="submit"]', form);
+  sendBtn.classList.add('is-busy'); sendBtn.textContent = 'Envoi en cours'; sendBtn.disabled = true;
+  const shown = new Promise((r) => { setTimeout(r, reduceMotion ? 0 : 1100); }); // le bouton se remplit, même si la réponse est immédiate
   if (CONFIG.formEndpoint) {
     try {
       const r = await fetch(CONFIG.formEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
       sent = r.ok;
     } catch { sent = false; }
   }
+  await shown;
+  sendBtn.classList.remove('is-busy'); sendBtn.textContent = 'Envoyer ma demande'; sendBtn.disabled = false;
   const sendErr = $('#e-send');
   if (CONFIG.formEndpoint && !sent) {
     sendErr.textContent = CONFIG.whatsapp
@@ -274,10 +305,16 @@ form.addEventListener('submit', async (e) => {
   form.hidden = true;
   const done = $('#formDone');
   done.hidden = false;
-  $('#formDoneText').textContent = `Merci ${first}, j'ai bien reçu votre demande (${what.toLowerCase()}${data.commune ? ` à ${data.commune.trim()}` : ''}). Je vous recontacte très vite pour fixer le jour et l'heure.`
-    + (CONFIG.formEndpoint ? '' : ' Démo : le formulaire n\'est pas encore relié, rien n\'a été envoyé.');
-  done.focus();
+  $('#formDoneTitle').textContent = `Merci ${first}\u00a0!`;
+  $('#reserver .statement').hidden = true;
+  const asked = `${what.toLowerCase()}${data.commune ? ` à ${data.commune.trim()}` : ''}`;
+  $('#formDoneText').textContent = sent
+    ? `J'ai bien reçu votre demande\u00a0: ${asked}. Je vous recontacte très vite pour fixer le jour et l'heure.`
+    : `Votre demande\u00a0: ${asked}. Ceci est une démonstration, le formulaire n'est pas encore relié\u00a0: rien n'a été envoyé.`;
+  done.focus({ preventScroll: true });
+  done.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
   Sound.splash?.();
+  app?.celebrate?.();
 });
 ['#f-commune', '#f-name', '#f-contact', '#f-ok'].forEach((s) => $(s).addEventListener('input', (e) => {
   if (e.target.getAttribute('aria-invalid') === 'true') { e.target.setAttribute('aria-invalid', 'false'); $(`#e-${s.slice(3)}`).hidden = true; }
@@ -286,20 +323,31 @@ form.addEventListener('submit', async (e) => {
 // --- menu
 const menu = $('#menu');
 const menuBtn = $('#menuBtn');
-$('#menuList').innerHTML = STATIONS.map((s, i) => `<li style="animation-delay:${i * 30}ms"><button type="button" data-menu="${i}"><span>${i + 1}</span>${s.title || s.label}</button></li>`).join('');
+$('#menuList').innerHTML = STATIONS.map((st, i) => `<li style="animation-delay:${60 + i * 45}ms"><button type="button" data-menu="${i}">${i ? st.title : 'Accueil'}</button></li>`).join('');
 let menuOpen = false;
+let menuTimer = 0;
 let menuReturn = null;
 function openMenu() {
-  menuOpen = true; menu.hidden = false; html.classList.add('menu-open');
+  menuOpen = true; clearTimeout(menuTimer); menu.hidden = false; html.classList.add('menu-open');
+  // l'onde part du bouton et couvre l'écran
+  const b = menuBtn.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  html.style.setProperty('--mx', `${x}px`); html.style.setProperty('--my', `${y}px`);
+  html.style.setProperty('--mr', `${Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)))}px`);
+  void menu.offsetWidth; html.classList.add('menu-in');
   menuBtn.setAttribute('aria-expanded', 'true'); menuBtn.setAttribute('aria-label', 'Fermer le menu');
   menuReturn = document.activeElement;
-  $('#menuList button')?.focus();
+  // le menu montre où l'on se trouve (en version simple : la fiche la plus proche du haut de l'écran)
+  const items = $$('#menuList button');
+  const here = app ? app.station() : STATIONS.reduce((k, st, i) => { const el = document.getElementById(st.id); return i && el && el.getBoundingClientRect().top < innerHeight * 0.4 ? i : k; }, 0);
+  items.forEach((el, i) => { if (i === here) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current'); });
+  (items[here] || items[0])?.focus();
   app?.chrome();
 }
 function closeMenu() {
   if (!menuOpen) return;
-  menuOpen = false; menu.hidden = true; html.classList.remove('menu-open');
-  menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.setAttribute('aria-label', 'Ouvrir le menu');
+  menuOpen = false; html.classList.remove('menu-open', 'menu-in');
+  menuTimer = setTimeout(() => { menu.hidden = true; }, reduceMotion ? 0 : 700);
+  menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.setAttribute('aria-label', 'Menu');
   menuReturn?.focus?.();
   app?.chrome();
 }
@@ -387,13 +435,35 @@ const Sound = (() => {
     if (!ctx || !lp) return;
     lp.frequency.setTargetAtTime(u ? 180 : 520, ctx.currentTime, 0.15);
   }
-  return { toggle, bloop, splash, setUnderwater };
+  // une goutte, à chaque pression
+  function drop() {
+    if (!on) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1250, t); o.frequency.exponentialRampToValueAtTime(620, t + 0.05); o.frequency.exponentialRampToValueAtTime(980, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g).connect(master); o.start(t); o.stop(t + 0.18);
+  }
+  return { toggle, bloop, splash, drop, setUnderwater };
 })();
 const soundBtn = $('#soundBtn');
 soundBtn.addEventListener('click', () => {
   const on = Sound.toggle();
   soundBtn.setAttribute('aria-pressed', String(on));
   soundBtn.setAttribute('aria-label', on ? 'Couper le son de l\'eau' : 'Activer le son de l\'eau');
+});
+
+/* ==================================================================
+   Gestes (voir motion.js)
+================================================================== */
+$$('.words h3').forEach(split);
+$$('.faq details').forEach(unfold);
+watchSlides();
+listen({
+  onPress: (el) => {
+    Sound.drop();
+    if (el.matches('.brand')) hop($('.brand-mark'));
+  },
 });
 
 /* ==================================================================

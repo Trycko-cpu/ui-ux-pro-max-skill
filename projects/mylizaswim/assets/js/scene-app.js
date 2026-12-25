@@ -6,12 +6,13 @@
 ================================================================== */
 import * as THREE from 'three';
 import { createWorld } from './world.js';
+import { hop, reveal, ropeWave } from './motion.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
-const easeIO = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeIO = (t) => t * t * t * (t * (t * 6 - 15) + 10); // départ et arrivée sans à-coup
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const TAU = Math.PI * 2;
 const angleDamp = (a, b, k, dt) => {
@@ -43,7 +44,6 @@ export function start(ctx) {
   /* ---------- DOM ---------- */
   const canvas = $('#scene');
   const loader = $('#loader');
-  const loaderBar = $('#loaderBar');
   const hero = $('#accueil');
   const sheet = $('#sheet');
   const sheetBody = $('#sheetBody');
@@ -53,29 +53,25 @@ export function start(ctx) {
   const mascotText = $('#mascotText');
   const mascotLive = $('#mascotLive');
   const mascotOpen = $('#mascotOpen');
-  const scrollHint = $('#scrollHint');
   const rail = $('#rail');
   const pinsEl = $('#pins');
 
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
   sheet.setAttribute('aria-hidden', 'true');
-  loaderBar.style.width = '30%';
+  const setLoad = (k) => { loader.style.setProperty('--p', k.toFixed(3)); };
+  setLoad(0.06);
 
   /* ---------- rendu ---------- */
   let mob = isMobile();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mob ? 1.5 : 1.75));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // décor immobile : les ombres sont calculées une fois (puis rafraîchies rarement), pas à chaque image
-  renderer.shadowMap.autoUpdate = false;
-  let shadowFrames = 3;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  // l'anticrénelage et le rendu des couleurs se font dans les passes de world.js
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.info.autoReset = false;
 
-  const world = createWorld(renderer, { quality: mob ? 'low' : 'high' });
-  const { scene, dolphin } = world;
+  const world = createWorld(renderer, { quality: mob ? 'low' : 'high', onProgress: (k) => setLoad(0.08 + k * 0.8) });
+  const { dolphin } = world;
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
 
   /* ---------- rail caméra ---------- */
@@ -108,6 +104,7 @@ export function start(ctx) {
   function resize() {
     W = innerWidth; H = innerHeight;
     renderer.setSize(W, H, false);
+    world.resize();
     const a = W / H;
     camera.aspect = a;
     baseFov = clamp(THREE.MathUtils.radToDeg(2 * Math.atan(0.647 / a)), 38, 68);
@@ -128,13 +125,14 @@ export function start(ctx) {
     interacted();
     if (intro) finishIntro();
     const dist = Math.abs(i - S.cur);
+    if (dist > 0.4) { ropeWave(floats, ropeAt(S.cur), 1); hop(ropeMark, Math.sign(i - S.cur)); }
     S.target = i;
     if (instant || reduceMotion || dist < 0.002) {
       S.cur = i; S.tween = null;
       if (open) { openSheet(i, { sub }); S.pendingOpen = null; }
       return;
     }
-    S.tween = { from: S.cur, to: i, t: 0, dur: clamp(1.0 + dist * 0.32, 1.1, 2.9) };
+    S.tween = { from: S.cur, to: i, t: 0, dur: clamp(1.7 + dist * 0.4, 1.9, 4) };
   }
 
   let snapTimer = 0;
@@ -157,7 +155,7 @@ export function start(ctx) {
     gestureTimer = setTimeout(() => { gestureBase = null; }, 280);
     S.target = clamp(S.target + delta, Math.max(0, gestureBase - 1), Math.min(N - 1, gestureBase + 1));
     clearTimeout(snapTimer);
-    snapTimer = setTimeout(snap, 140);
+    snapTimer = setTimeout(snap, 170);
   }
   let gestureBase = null;
   let gestureTimer = 0;
@@ -247,6 +245,8 @@ export function start(ctx) {
     const panel = document.getElementById(st.id);
     if (!panel || !panel.classList.contains('panel')) return;
     const wasOpen = S.open !== null;
+    const dir = wasOpen ? Math.sign(i - S.open) : 0;
+    clearTimeout(closing); sheet.classList.remove('is-closing');
     panels.forEach((p) => p.classList.toggle('is-active', p === panel));
     sheet.classList.add('is-open');
     sheet.setAttribute('aria-hidden', 'false');
@@ -271,12 +271,17 @@ export function start(ctx) {
       const pushed = setHash(st.id, !wasOpen);
       if (!wasOpen) sheetPushed = pushed;
     }
+    if (!wasOpen || dir) reveal(panel, dir);
+    touchObject(st.id, sub);
     Sound.bloop(1.2);
     chrome();
   }
+  let closing = 0;
   function closeSheet({ fromPop = false } = {}) {
     if (S.open === null) return;
     sheet.classList.remove('is-open');
+    sheet.classList.add('is-closing');
+    clearTimeout(closing); closing = setTimeout(() => sheet.classList.remove('is-closing'), 1000);
     sheet.setAttribute('aria-hidden', 'true');
     S.open = null;
     if (!fromPop) {
@@ -290,6 +295,7 @@ export function start(ctx) {
     sheetReturn = null;
   }
   on($('#sheetClose'), 'click', () => closeSheet());
+  on(sheetBody, 'scroll', () => sheet.classList.toggle('is-scrolled', sheetBody.scrollTop > 24), { passive: true });
   on(window, 'popstate', () => {
     const i = idxOf(location.hash.slice(1));
     if (i > 0) { openSheet(i); goTo(i); } else closeSheet({ fromPop: true });
@@ -325,22 +331,21 @@ export function start(ctx) {
     }
   }
 
-  /* ---------- rail de progression ---------- */
-  rail.innerHTML = STATIONS.map((s, i) => `<button class="rail-item" type="button" data-rail="${i}" aria-label="${esc(s.pin || s.label)}"><span class="rail-label">${esc(s.label)}</span><span class="rail-bead"></span></button>`).join('');
-  const railItems = [...rail.children];
-  const progress = $('#progress');
-  progress.innerHTML = STATIONS.map((s, i) => `<button type="button" data-prog="${i}" aria-label="Étape ${i + 1} : ${esc(s.title || s.label)}"><i></i></button>`).join('');
-  const progItems = [...progress.children];
-  on(progress, 'click', (e) => {
-    const b = e.target.closest('[data-prog]');
-    if (!b) return;
-    closeSheet();
-    goTo(+b.dataset.prog);
-  });
+  /* ---------- ligne d'eau : neuf étapes, le dauphin du logo avance dessus ---------- */
+  const FLOATS = mob ? 45 : 99;
+  rail.innerHTML = `<div class="rope" aria-hidden="true">${'<b></b>'.repeat(FLOATS)}<span class="rope-mark"><img src="assets/img/logo-mark.svg" alt="" width="34" height="34"></span></div>`
+    + STATIONS.map((s, i) => `<button class="rail-item" type="button" data-rail="${i}"><span>${esc(s.label)}</span></button>`).join('');
+  const rope = $('.rope', rail);
+  const floats = [...rope.querySelectorAll('b')];
+  const ropeMark = $('.rope-mark img', rope);
+  const ropeAt = (u) => Math.round((u + 0.5) / N * FLOATS);
+  let ropePast = 0;
+  const railItems = [...rail.querySelectorAll('.rail-item')];
   on(rail, 'click', (e) => {
     const b = e.target.closest('[data-rail]');
     if (!b) return;
     closeSheet();
+    ropeWave(floats, ropeAt(+b.dataset.rail), 0.8);
     goTo(+b.dataset.rail);
   });
 
@@ -349,8 +354,8 @@ export function start(ctx) {
   function makePin(p) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `pin is-off${p.isSub ? ' pin-sub' : ''}`;
-    b.innerHTML = `<span class="pin-dot">${esc(p.num)}</span><span class="pin-text">${esc(p.text)}</span>`;
+    b.className = 'pin is-off';
+    b.innerHTML = `<span class="pin-text">${esc(p.text)}</span><span class="pin-stem"></span><span class="pin-ring"></span>`;
     b.setAttribute('aria-label', p.isSub ? `${p.text}, ${STATIONS[p.station].label}` : p.text);
     b.tabIndex = -1;
     on(b, 'click', () => activate(p.station, p.sub));
@@ -360,14 +365,24 @@ export function start(ctx) {
     pins.push({ ...p, el: b, vis: null });
   }
   STATIONS.forEach((s, i) => {
-    if (world.anchors[s.id]) makePin({ station: i, key: s.id, text: s.pin || s.label, num: String(i), pos: world.anchors[s.id] });
-    (SUBPINS[s.id] || []).forEach(([sub, label, short]) => {
-      makePin({ station: i, key: s.id, sub, text: label, num: short, pos: world.anchors[`${s.id}:${sub}`], isSub: true });
+    if (world.anchors[s.id]) makePin({ station: i, key: s.id, text: s.pin || s.label, pos: world.anchors[s.id] });
+    (SUBPINS[s.id] || []).forEach(([sub, label]) => {
+      makePin({ station: i, key: s.id, sub, text: label, pos: world.anchors[`${s.id}:${sub}`], isSub: true });
     });
   });
   let hoverKey = null;
 
+  // l'objet répond au toucher : il s'éclaire et rebondit doucement sur son point d'appui
+  const objectsOf = (id, sub) => world.clickables.filter((c) => c.station === id && (!sub || c.sub === sub));
+  function touchObject(id, sub) {
+    if (reduceMotion) return;
+    objectsOf(id, sub).forEach((c, k) => { c.sv = 0.42 + k * 0.05; c.flash = 1; });
+  }
+  // l'enseigne est suspendue : elle se balance quand on la frôle
+  const swing = { a: 0, v: 0, z: 99 };
+
   function activate(i, sub = null) {
+    if (i <= 0) { swing.v += 0.09; goTo(1); return; }
     if (S.open !== null && S.open !== i) { openSheet(i, { sub }); goTo(i); return; }
     goTo(i, { open: true, sub });
   }
@@ -379,16 +394,14 @@ export function start(ctx) {
   function say(text) {
     mascotLive.textContent = text;
     mascotText.textContent = text;
-    mascotText.classList.remove('is-fade'); void mascotText.offsetWidth; mascotText.classList.add('is-fade');
     measureMascot();
   }
   function setMascot(i) {
     const st = STATIONS[i];
     S.shown = i;
     say(st.line);
-    $('#mascotStep').textContent = `${i + 1} sur ${N}`;
-    $('#mascotTitle').textContent = st.title || st.label;
     mascotOpen.textContent = st.cta || 'Découvrir';
+    mascotCard.classList.remove('is-fade'); void mascotCard.offsetWidth; mascotCard.classList.add('is-fade');
     $('#prevBtn').disabled = i === 0;
     $('#nextBtn').disabled = i === N - 1;
   }
@@ -396,6 +409,9 @@ export function start(ctx) {
     const i = Math.round(S.cur);
     if (i === 0) goTo(1); else goTo(i, { open: true });
   });
+  let mascotHot = null; // survoler « Voir… » éclaire l'objet concerné
+  on(mascotOpen, 'pointerenter', () => { if (finePointer) mascotHot = STATIONS[Math.round(S.cur)].id; });
+  on(mascotOpen, 'pointerleave', () => { mascotHot = null; });
   on($('#prevBtn'), 'click', () => goTo(Math.round(S.target) - 1));
   on($('#nextBtn'), 'click', () => goTo(Math.round(S.target) + 1));
   let mascotTimer = 0;
@@ -512,7 +528,7 @@ export function start(ctx) {
     } else {
       D.pos.y = damp(D.pos.y, L + 0.07 + Math.sin(t * 1.7) * 0.035, 3, dt);
       const yawCam = Math.atan2(-(camera.position.z - D.pos.z), camera.position.x - D.pos.x);
-      D.yaw = angleDamp(D.yaw, yawCam + 1.1, 2.0, dt);
+      D.yaw = angleDamp(D.yaw, yawCam + 0.95 - S.ppx * 0.55, 1.5, dt); // il suit le visiteur du regard
       D.pitch = damp(D.pitch, 0.2 + Math.sin(t * 1.3) * 0.06, 3, dt);
       D.roll = damp(D.roll, Math.sin(t * 0.9) * 0.06, 3, dt);
     }
@@ -544,12 +560,32 @@ export function start(ctx) {
     }
     return null;
   }
+  // point de la surface visé à l'écran, s'il tombe dans le bassin
+  const water = new THREE.Vector3(), lastWater = new THREE.Vector3(99, 0, 99);
+  function waterAt(x, y) {
+    if (intro || S.open !== null || world.state.underwater || S.cur > N - 1.6) return null;
+    ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const o = ray.ray.origin, d = ray.ray.direction;
+    if (d.y > -0.02) return null;
+    water.copy(d).multiplyScalar((lvl() - o.y) / d.y).add(o);
+    return Math.abs(water.x) < 3.65 && water.z < -0.1 && water.z > -15.9 ? water : null;
+  }
+  function stroke(x, y) {
+    const w = waterAt(x, y);
+    if (!w) return;
+    const far = w.distanceTo(lastWater);
+    if (far < 0.16) return;
+    lastWater.copy(w);
+    if (!reduceMotion) world.ripple(w.x, w.z, 0.8, Math.min(0.35 + far * 0.4, 0.9));
+  }
   let hovered = null;
   let pointer = null;
   let pickQueued = false;
   on(canvas, 'pointermove', (e) => {
     S.px = (e.clientX / W) * 2 - 1;
     S.py = -((e.clientY / H) * 2 - 1);
+    stroke(e.clientX, e.clientY);
     if (!finePointer || pickQueued) return;
     pickQueued = true;
     const { clientX, clientY } = e;
@@ -569,7 +605,12 @@ export function start(ctx) {
     if (moved > 10 || !quick) return;
     if (intro) { fastForward(); return; }
     const hit = pick(e.clientX, e.clientY);
-    if (!hit) { if (S.open !== null && !mob) closeSheet(); return; }
+    if (!hit) {
+      if (S.open !== null) { if (!mob) closeSheet(); return; }
+      const w = waterAt(e.clientX, e.clientY);
+      if (w) { world.ripple(w.x, w.z, 1.5, 1.7); Sound.bloop(0.7); }
+      return;
+    }
     if (hit.dolphin) {
       trick();
       if (EASTER.length) say(EASTER[Math.floor(Math.random() * EASTER.length)]);
@@ -580,28 +621,33 @@ export function start(ctx) {
   });
 
   /* ---------- interface (état visuel) ---------- */
-  function interacted() {
-    if (S.interacted) return;
-    S.interacted = true;
-    scrollHint.classList.add('is-hidden');
+  function interacted() { S.interacted = true; }
+  // sans geste, l'interface s'efface ; le moindre mouvement la ramène
+  let idleTimer = 0;
+  function awake() {
+    html.classList.remove('is-idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => { if (S.open === null && !isMenuOpen() && !intro) html.classList.add('is-idle'); }, 8000);
   }
+  ['pointermove', 'pointerdown', 'wheel', 'touchmove', 'keydown', 'focusin'].forEach((ev) => on(window, ev, awake, { passive: true }));
   let heroHidden = null;
   let railShown = -1;
   function chrome() {
     const atHome = Math.round(S.cur) === 0 && Math.abs(S.cur) < 0.35;
     const hideHero = !atHome || S.open !== null || isMenuOpen() || false;
     if (hideHero !== heroHidden) { heroHidden = hideHero; hero.classList.toggle('is-hidden', hideHero); hero.inert = hideHero; }
-    const hideMascot = S.open !== null || isMenuOpen() || !!intro || S.shown < 0 || (mob && S.nearest === 0);
+    const hideMascot = S.open !== null || isMenuOpen() || !!intro || S.shown < 0 || S.nearest === 0;
     mascot.classList.toggle('is-hidden', hideMascot);
-    scrollHint.classList.toggle('is-hidden', S.interacted || !!intro || S.cur > 0.05);
-    rail.style.opacity = intro ? '0' : '';
+    rail.classList.toggle('is-hidden', !!intro || S.open !== null || isMenuOpen());
+    html.classList.toggle('sheet-open', S.open !== null);
+    html.classList.toggle('at-home', S.cur < 0.5);
+    world.state.open = S.open !== null;
+    rope.style.setProperty('--x', `${((S.cur + 0.5) / N * 100).toFixed(3)}%`);
+    const past = ropeAt(S.cur);
+    for (; ropePast < past; ropePast++) floats[ropePast]?.classList.add('is-past');
+    for (; ropePast > past; ropePast--) floats[ropePast - 1]?.classList.remove('is-past');
     if (railShown === S.nearest) return;
     railShown = S.nearest;
-    progItems.forEach((b, i) => {
-      b.classList.toggle('is-current', i === S.nearest);
-      b.classList.toggle('is-past', i < S.nearest);
-      if (i === S.nearest) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-    });
     railItems.forEach((b, i) => {
       b.classList.toggle('is-current', i === S.nearest);
       b.classList.toggle('is-past', i < S.nearest);
@@ -615,56 +661,49 @@ export function start(ctx) {
     return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H, v.z];
   }
   function updatePins() {
-    // pas de pastilles dans le salon ni sur la terrasse : on ne voit pas le bassin
-    const hideAll = S.open !== null || isMenuOpen() || !!intro || S.cur < 0.55 || S.cur > N - 1.45;
-    const overview = false;
+    // à l'accueil, une seule plaque : « Entrer », sur le seuil ; aucune sur la terrasse
+    const hideAll = S.open !== null || isMenuOpen() || !!intro || (S.cur > 0.12 && S.cur < 0.55) || S.cur > N - 1.45;
     const atStation = Math.abs(S.cur - Math.round(S.cur)) < 0.18;
-    const heroBox = !heroHidden ? hero.getBoundingClientRect() : null;
     const cardBox = !mascot.classList.contains('is-hidden') ? mascotCard.getBoundingClientRect() : null;
     const placed = [];
     pins.forEach((p) => {
       let state = 'off';
       if (!hideAll) {
         if (p.isSub) state = atStation && Math.round(S.cur) === p.station ? 'on' : 'off';
-        else if (overview) state = 'on';
         else if (p.station === S.nearest) state = SUBPINS[p.key] && atStation ? 'off' : 'current';
         else state = 'off'; // une seule pastille principale à la fois : la vue reste nette
       }
-      let [sx, sy, sz] = project(p.pos);
-      let x0 = sx - 22;
-      if (sz > 1 || sx < 20 || sx > W - 20 || sy < 70 || sy > H - 20) state = 'off';
-      if (heroBox && state !== 'off' && sx > heroBox.left - 20 && sx < heroBox.right && sy > heroBox.top && sy < heroBox.bottom + 10) state = 'off';
-      if (mob && state === 'dim') state = 'off';
-      if (state !== 'off' && sy < (mob ? 112 : 92)) state = 'off';
-      if (state !== 'off' && cardBox && sx > cardBox.left - 30 && sx < cardBox.right + 10 && sy > cardBox.top - 30 && sy < cardBox.bottom + 10) state = 'off';
+      const [sx, sy, sz] = project(p.pos);
+      if (!p.w || state !== p.vis) { p.w = p.el.offsetWidth || 120; p.h = p.el.offsetHeight || 80; }
+      const box = { x0: sx - p.w / 2 - 6, x1: sx + p.w / 2 + 6, y0: sy - p.h, y1: sy + 8 };
+      if (sz > 1 || sx < 14 || sx > W - 14 || box.y0 < 84 || box.y1 > H - 70) state = 'off';
+      // près du bord, la plaque se décale ; la tige reste sur l'objet
+      const dx = clamp(sx, p.w / 2 + 12, W - p.w / 2 - 12) - sx;
+      box.x0 += dx; box.x1 += dx;
+      if (state !== 'off' && cardBox && box.x1 > cardBox.left && box.x0 < cardBox.right && box.y1 > cardBox.top - 12 && box.y0 < cardBox.bottom) state = 'off';
+      // deux plaques trop proches : la seconde monte d'un cran
+      let lift = 0;
+      if (state !== 'off') {
+        for (const q of placed) if (box.x0 < q.x1 && box.x1 > q.x0 && box.y0 < q.y1 && box.y1 > q.y0) lift = Math.max(lift, box.y0 + 46 - q.y0);
+        placed.push({ ...box, y0: box.y0 - lift });
+      }
       const hov = hoverKey === p || (hovered && !hovered.dolphin && hovered.station === p.key && (!p.isSub ? !hovered.sub || !SUBPINS[p.key] : hovered.sub === p.sub));
       if (state !== p.vis) {
         p.vis = state;
         p.el.classList.toggle('is-off', state === 'off');
-        p.el.classList.toggle('is-dim', state === 'dim');
-        p.el.classList.toggle('is-current', state === 'current');
         p.el.tabIndex = state === 'off' ? -1 : 0;
-        p.w = 0;
       }
       p.el.classList.toggle('is-hover', !!hov);
-      // évite que deux pastilles se chevauchent : on décale vers le bas
-      if (state !== 'off') {
-        if (!p.w) { p.w = p.el.offsetWidth || 160; p.h = p.el.offsetHeight || 44; }
-        x0 = clamp(sx - 22, 8, W - p.w - (mob ? 8 : 84));
-        for (const r of placed) {
-          const y0 = sy - p.h / 2;
-          if (x0 < r.x1 && x0 + p.w > r.x0 && y0 < r.y1 && y0 + p.h > r.y0) sy = r.y1 + p.h / 2 + 6;
-        }
-        placed.push({ x0, x1: x0 + p.w, y0: sy - p.h / 2, y1: sy + p.h / 2 });
-      }
-      p.el.style.transform = `translate3d(${x0.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translateY(-50%)`;
+      p.el.style.setProperty('--dx', `${clamp(dx, -p.w / 2 + 10, p.w / 2 - 10).toFixed(1)}px`);
+      if (lift !== p.lift) { p.lift = lift; p.el.children[1].style.height = `${26 + lift}px`; }
+      p.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${(sy + 7).toFixed(1)}px, 0) translate(-50%, -100%)`;
     });
   }
 
   /* ---------- intro : la caméra entre doucement dans le salon ---------- */
-  const INTRO_OFF = new THREE.Vector3(0.9, 0.35, 2.4);
+  const INTRO_OFF = new THREE.Vector3(0, 0.12, 2.2);
   function startIntro() {
-    intro = { t: 0, speed: 1, dur: 2.8, hero: false };
+    intro = { t: 0, speed: 1, dur: 5.2, hero: false };
     hero.classList.add('is-intro');
   }
   function fastForward() { if (intro) intro.speed = 4; }
@@ -678,8 +717,45 @@ export function start(ctx) {
   }
   function stepIntro(dt) {
     intro.t += dt * intro.speed;
-    if (!intro.hero && intro.t > 0.7) { intro.hero = true; hero.classList.remove('is-intro'); }
+    if (!intro.hero && intro.t > 3.2) { intro.hero = true; hero.classList.remove('is-intro'); }
     if (intro.t >= intro.dur) finishIntro();
+  }
+
+  /* ---------- régie lumière : la lumière accompagne le visiteur, le reste du lieu passe en pénombre ---------- */
+  const spotT = new THREE.Vector4(), duskT = new THREE.Vector3(), sA = new THREE.Vector4(), sB = new THREE.Vector4(), dA = new THREE.Vector3(), dB = new THREE.Vector3();
+  const { uSpot, uDusk } = world.uniforms.G;
+  function updateLight(dt, now = false) {
+    const f = Math.floor(S.cur), k = S.cur - f, A = STATIONS[f], B = STATIONS[Math.min(f + 1, N - 1)];
+    spotT.copy(sA.set(...A.light)).lerp(sB.set(...B.light), k);
+    duskT.copy(dA.set(...A.dusk)).lerp(dB.set(...B.dusk), k);
+    // en chemin, la salle se rallume un peu : on voit où l'on va
+    const way = Math.sin(Math.PI * k) * (S.tween || k ? 1 : 0);
+    spotT.w += way * 4; duskT.addScalar(way * 0.22);
+    if (S.open !== null) duskT.multiplyScalar(0.72);
+    if (intro) {
+      const u = smooth(0.7, 4.4, intro.t);
+      spotT.w = lerp(0.5, spotT.w, u); duskT.multiplyScalar(u);
+    }
+    if (reduceMotion || now || intro) { uSpot.value.copy(spotT); uDusk.value.copy(duskT); return; }
+    const g = 1 - Math.exp(-2.4 * dt);
+    uSpot.value.lerp(spotT, g); uDusk.value.lerp(duskT, g);
+  }
+  // un tube qui s'allume : deux hésitations, puis la lumière s'installe
+  const strike = (t) => (t < 0 ? 0.015 : t < 0.07 ? 0.8 : t < 0.16 ? 0.05 : t < 0.22 ? 0.65 : t < 0.34 ? 0.12 : 0.12 + 0.88 * smooth(0.34, 1.3, t));
+  let signLit = false;
+  function updateSign(dt) {
+    if (intro) { world.lightSign([smooth(2.3, 3.6, intro.t), strike(intro.t - 0.5), strike(intro.t - 1.35)]); signLit = false; } else if (!signLit) { world.lightSign([1, 1, 1]); signLit = true; }
+    const z = camera.position.z;
+    world.signRoot.visible = z > 2.7; // depuis le bassin on la verrait à l'envers
+    if (reduceMotion) return;
+    // le passage de la caméra la met en mouvement
+    if ((swing.z > 4.06) !== (z > 4.06) && swing.z < 90) swing.v += z < swing.z ? -0.16 : 0.16;
+    swing.z = z;
+    const hot = hovered && hovered.station === 'enseigne';
+    if (hot && !swing.hot) swing.v += 0.07;
+    swing.hot = hot;
+    swing.v += (-5.6 * swing.a - 0.75 * swing.v) * dt; swing.a += swing.v * dt;
+    world.signRoot.rotation.x = swing.a;
   }
 
   /* ---------- caméra ---------- */
@@ -687,12 +763,13 @@ export function start(ctx) {
   const right = new THREE.Vector3(), up = new THREE.Vector3();
   const view = { x: 0, y: 0 };
   function frameOffset(i) {
-    if (!mob) return i === 0 ? [-0.12, 0] : [0, 0];
-    return i === 0 ? [0, -0.1] : [0, 0.07];
+    // au large, le sujet se tient un peu au-dessus de la légende
+    if (!mob) return i === 0 ? [0, 0.03] : [0, 0.06];
+    return i === 0 ? [0, 0.05] : [0, 0.09];
   }
   function updateCamera(t, dt) {
     if (intro) {
-      const k = easeOut(clamp(intro.t / 2.6, 0, 1));
+      const k = easeOut(clamp(intro.t / 5.2, 0, 1));
       stationPose(0, P0, L);
       P.copy(P0).addScaledVector(INTRO_OFF, 1 - k);
     } else {
@@ -702,12 +779,14 @@ export function start(ctx) {
       S.ppx = damp(S.ppx, S.px, 2.2, dt);
       S.ppy = damp(S.ppy, S.py, 2.2, dt);
     }
+    // on baisse un peu la tête en passant sous l'enseigne
+    P.y -= 0.2 * Math.exp(-(((P.z - 4.06) / 1.2) ** 2));
     camera.position.copy(P);
     camera.lookAt(L);
     camera.updateMatrixWorld();
     right.setFromMatrixColumn(camera.matrixWorld, 0);
     up.setFromMatrixColumn(camera.matrixWorld, 1);
-    const breathe = reduceMotion ? 0 : Math.sin(t * 0.45) * 0.03;
+    const breathe = reduceMotion ? 0 : Math.sin(t * 0.7) * 0.022; // neuf secondes : le rythme d'une respiration calme
     camera.position.addScaledVector(right, S.ppx * 0.26).addScaledVector(up, S.ppy * 0.14 + breathe);
     camera.lookAt(L);
 
@@ -715,7 +794,7 @@ export function start(ctx) {
     const a = frameOffset(f), b = frameOffset(Math.min(f + 1, N - 1));
     let ox = lerp(a[0], b[0], fr), oy = lerp(a[1], b[1], fr);
     if (S.open !== null) {
-      if (!mob) ox += (sheetW + 12) / (2 * W);
+      if (!mob) ox = sheetW / (2 * W);
       else {
         // centre l'objet dans la bande visible entre la barre du haut et la feuille
         const top = 64, bottom = H - sheetH - 8;
@@ -724,8 +803,8 @@ export function start(ctx) {
     }
     const fov = intro ? fovAt(0) : lerp(fovAt(f), fovAt(Math.min(f + 1, N - 1)), fr);
     if (Math.abs(camera.fov - fov) > 0.01) camera.fov = fov;
-    view.x = damp(view.x, ox, 4.5, dt);
-    view.y = damp(view.y, oy, 4.5, dt);
+    view.x = reduceMotion ? ox : damp(view.x, ox, 3.2, dt);
+    view.y = reduceMotion ? oy : damp(view.y, oy, 3.2, dt);
     camera.setViewOffset(W, H, view.x * W, view.y * H, W, H);
     camera.updateMatrixWorld();
   }
@@ -745,7 +824,7 @@ export function start(ctx) {
       if (Number.isInteger(S.target)) S.cur = S.target;
       if (S.pendingOpen !== null && S.cur === S.pendingOpen) { openSheet(S.pendingOpen, { sub: S.pendingSub }); S.pendingOpen = null; }
     } else {
-      S.cur = damp(S.cur, S.target, 4.2, dt);
+      S.cur = damp(S.cur, S.target, 2.9, dt);
       if (Math.abs(S.cur - S.target) < 4e-4) S.cur = S.target;
       if (S.pendingOpen !== null && Math.abs(S.cur - S.pendingOpen) < 0.02) { openSheet(S.pendingOpen, { sub: S.pendingSub }); S.pendingOpen = null; }
     }
@@ -817,14 +896,22 @@ export function start(ctx) {
       html.classList.toggle('underwater', uwShown);
       Sound.setUnderwater?.(uwShown);
     }
-    // survol : petit « pop » de l'objet
+    // survol : l'objet s'éclaire doucement
     world.clickables.forEach((c) => {
-      const target = hovered && hovered.root === c.root ? 1.06 : 1;
-      const s = damp(c.root.scale.x, target, 10, dt);
-      c.root.scale.setScalar(s);
+      const byPin = hoverKey && c.station === hoverKey.key && (!hoverKey.isSub || c.sub === hoverKey.sub);
+      const target = (hovered && hovered.root === c.root) || byPin || mascotHot === c.station ? 1 : 0;
+      c.flash = damp(c.flash || 0, 0, 1.6, dt);
+      const h = damp(c.hover, Math.max(target, c.flash), 7, dt);
+      if (Math.abs(h - c.hover) > 1e-4) c.setHover(h);
+      if (c.sv || c.s) {
+        c.sv = (c.sv || 0) + (-150 * (c.s || 0) - 7 * (c.sv || 0)) * dt; c.s = (c.s || 0) + c.sv * dt;
+        if (Math.abs(c.s) + Math.abs(c.sv) < 4e-4) { c.s = 0; c.sv = 0; }
+        c.root.scale.setScalar(1 + c.s);
+      }
     });
-    if (shadowFrames > 0) { renderer.shadowMap.needsUpdate = true; shadowFrames--; }
-    renderer.render(scene, camera);
+    updateSign(dt);
+    updateLight(dt);
+    world.render(camera);
     updatePins();
   }
   on(document, 'visibilitychange', () => {
@@ -841,18 +928,17 @@ export function start(ctx) {
 
   if (deep > 0) { S.cur = S.target = S.nearest = deep; }
   placeDolphin(Math.round(S.cur));
+  updateLight(0, true);
   stationPose(S.cur, P, L);
   camera.position.copy(P); camera.lookAt(L);
 
-  // on attend la lumière cuite et les reflets de l'eau (6 s au plus) : pas de « saut » d'éclairage à l'arrivée
-  const bakedOrLate = Promise.race([Promise.all([world.baked, world.reflections]), new Promise((r) => setTimeout(r, 6000))]);
-  world.ready.then(() => { loaderBar.style.width = '50%'; return bakedOrLate; }).then(() => {
-    shadowFrames = 3;
-    loaderBar.style.width = '70%';
-    return renderer.compileAsync ? renderer.compileAsync(scene, camera) : null;
-  }).catch(() => null).then(() => {
-    loaderBar.style.width = '100%';
-    if (playIntro) startIntro();
+  // le lieu n'apparaît que complet : décor, lumière et reflets
+  world.ready.then(() => {
+    setLoad(0.92);
+    return world.compile(camera);
+  }).then(() => {
+    setLoad(1);
+    if (playIntro) { startIntro(); updateLight(0, true); updateSign(0); }
     else { setMascot(Math.round(S.cur)); }
     chrome();
     frame();
@@ -861,7 +947,7 @@ export function start(ctx) {
       loader.classList.add('is-done');
       if (deep > 0) openSheet(deep);
     }, 250);
-  });
+  }).catch((e) => { console.error(e); toClassic(); });   // un fichier manque : la version simple prend le relais
 
   function destroy() {
     ac.abort();
@@ -876,16 +962,16 @@ export function start(ctx) {
     sheet.style.transform = '';
     pinsEl.innerHTML = '';
     rail.innerHTML = '';
-    progress.innerHTML = '';
     toast.hidden = true;
     clearTimeout(safety);
     hero.classList.remove('is-hidden', 'is-intro');
     hero.inert = false;
     mascot.classList.add('is-hidden');
-    scrollHint.classList.add('is-hidden');
-    html.classList.remove('underwater');
+    clearTimeout(idleTimer);
+    html.classList.remove('underwater', 'sheet-open', 'at-home', 'is-idle');
     if (location.hash) setHash('', false);
   }
 
-  return { chrome, goTo, destroy };
+  awake();
+  return { chrome, goTo, destroy, celebrate: trick, station: () => S.nearest };
 }
