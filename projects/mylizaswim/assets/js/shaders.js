@@ -247,7 +247,7 @@ export const WATER_FS = CHUNK + /* glsl */`
 uniform sampler2D tRip, tWN, tGrab, tPlanar, tProbe, tTile;
 uniform mat4 uVP, uVPm;
 uniform vec3 uBMin, uBMax, uProbeC;
-uniform float uPlanar, uProbeS, uAmp;
+uniform float uPlanar, uProbeS, uAmp; uniform vec4 uDol;
 in vec3 vW; out vec4 o;
 const vec3 PMIN = vec3(-3.75, -1.6, -16.), PMAX = vec3(3.75, 0., 0.);
 vec2 toScreen(mat4 m, vec3 p) { vec4 c = m * vec4(p, 1.); return c.xy / c.w * .5 + .5; }
@@ -260,6 +260,11 @@ vec3 poolColor(vec3 Q) {
   return al * L * (.70 + caustics(Q.xz * .30 + Q.y * .11, 1.) * 1.9);
 }
 float exitBox(vec3 p, vec3 d) { d += vec3(1e-5); vec3 m = max((PMIN - p) / d, (PMAX - p) / d); return min(m.x, min(m.y, m.z)); }
+float foam(vec2 p, vec2 ru) {
+  float f = texture(tRip, ru).b; if (f < .01) return 0.;
+  float n = vnoise(p * 9. + uTime * .25) * .5 + vnoise(p * 23. - uTime * .4) * .32 + vnoise(p * 51.) * .18;
+  return smoothstep(.30, .72, f * .62 + n * .62 - .10) * smoothstep(.015, .16, f);
+}
 void main() {
   vec3 W = vW; vec3 tc = uCam - W; float dist = length(tc); vec3 V = tc / dist; float t = uTime;
   vec2 n1 = texture(tWN, W.xz * .105 + t * vec2(.0052, .0071)).xy * 2. - 1.;
@@ -286,9 +291,18 @@ void main() {
     float k = (uLevel - uCam.y) / (Q.y - uCam.y); vec3 S = mix(uCam, Q, k);
     S.xz = clamp(S.xz, vec2(-3.72, -15.97), vec2(3.72, -.03)); S.y = uLevel;
     vec2 sp = toScreen(uVP, S), in2 = smoothstep(vec2(0.), vec2(.07), sp) * smoothstep(vec2(0.), vec2(.07), 1. - sp);
-    vec3 c = mix(poolColor(Q), texture(tGrab, clamp(sp, .001, .999)).rgb, in2.x * in2.y);
+    vec4 bg = texture(tGrab, clamp(sp, .001, .999)); float mk = smoothstep(.10, .55, 1. - bg.a);
+    vec3 c = mix(poolColor(Q), bg.rgb, in2.x * in2.y * (1. - mk));
     vec3 e = exp(-d * vec3(.36, .150, .040));
     c = c * e + vec3(.010, .034, .235) * (1. - e.g);
+    // le dauphin est plus haut que le fond : on le relit à sa vraie profondeur (il est marqué dans l'alpha)
+    if (uDol.w > .5) {
+      float dn = min(d, max(uLevel - uDol.y, .04) / max(-D.y, .2)); vec3 q = W + D * dn; q = mix(uCam, q, (uLevel - uCam.y) / (q.y - uCam.y));
+      vec2 sn = toScreen(uVP, vec3(clamp(q.x, -3.72, 3.72), uLevel, clamp(q.z, -15.97, -.03))); vec4 nr = texture(tGrab, clamp(sn, .001, .999));
+      float mn = smoothstep(.10, .55, 1. - nr.a); vec3 en = exp(-dn * vec3(.36, .150, .040)); c = mix(c, nr.rgb * en + vec3(.010, .034, .235) * (1. - en.g), mn);
+    }
+    c += vec3(.16, .26, .85) * clamp(texture(tRip, ru).r * 46., -.07, .55);     // la crête des ronds accroche la lumière
+    float fm = foam(W.xz, ru); c = mix(c, vec3(.52, .60, .98), fm * .82); F *= 1. - fm * .7;
     // les bords : fine lèvre claire le long de la margelle
     vec2 ed = min(W.xz - PMIN.xz, PMAX.xz - W.xz); float lip = smoothstep(.05, .0, min(ed.x, ed.y));
     o = vec4(mix(c, refl, F) + lip * vec3(.10, .16, .42), 1.);
@@ -298,7 +312,7 @@ void main() {
     vec3 up = texture(tGrab, clamp(gl_FragCoord.xy / vec2(textureSize(tGrab, 0)) + N.xz * .10, .001, .999)).rgb;
     vec3 R = reflect(-V, M); float d = exitBox(W, R); vec3 tir = waterFog(poolColor(W + R * d), d);
     float sp = pow(clamp(caustics(W.xz * .22, 1.5), 0., 1.), 1.5);
-    o = vec4(waterFog(mix(up * 1.1, tir, F) + sp * vec3(.10, .18, .40), dist), 1.);
+    o = vec4(waterFog(mix(mix(up * 1.1, tir, F), vec3(.50, .62, 1.05), foam(W.xz, ru) * .7) + sp * vec3(.10, .18, .40), dist), 1.);
   }
 }`;
 
@@ -308,37 +322,48 @@ precision highp float; in vec3 position; out vec2 vUv;
 void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 export const RIPPLE_FS = /* glsl */`
 precision highp float; precision highp sampler2D;
-uniform sampler2D tSrc; uniform vec4 uDrop[6]; in vec2 vUv; out vec4 o;
+uniform sampler2D tSrc; uniform vec4 uDrop[6]; uniform vec4 uFoam[4]; in vec2 vUv; out vec4 o;
 void main() {
   vec2 s = 1. / vec2(textureSize(tSrc, 0)); vec4 c = texture(tSrc, vUv);
-  float a = (texture(tSrc, vUv + vec2(s.x, 0.)).r + texture(tSrc, vUv - vec2(s.x, 0.)).r + texture(tSrc, vUv + vec2(0., s.y)).r + texture(tSrc, vUv - vec2(0., s.y)).r) * .25;
-  float v = (c.g + (a - c.r) * 1.35) * .986, h = (c.r + v) * .998;
+  vec4 nb = (texture(tSrc, vUv + vec2(s.x, 0.)) + texture(tSrc, vUv - vec2(s.x, 0.)) + texture(tSrc, vUv + vec2(0., s.y)) + texture(tSrc, vUv - vec2(0., s.y))) * .25; float a = nb.r;
+  float v = (c.g + (a - c.r) * 1.10) * .991, h = (c.r + v) * .9985;
   vec2 m = vec2((vUv.x - .5) * 7.5, -vUv.y * 16.);
   for (int i = 0; i < 6; i++) { float d = length(m - uDrop[i].xy) / uDrop[i].z; h += uDrop[i].w * exp(-d * d * 3.) * (1. - d * d * 1.6); }
-  o = vec4(clamp(h, -.09, .09), clamp(v, -.06, .06), 0., 1.);
+  float fo = mix(c.b, nb.b, .20) * .9915 - .0004;     // l'écume s'étale et s'éteint
+  for (int i = 0; i < 4; i++) { float d = length(m - uFoam[i].xy) / uFoam[i].z; fo += uFoam[i].w * exp(-d * d * 2.5); }
+  o = vec4(clamp(h, -.09, .09), clamp(v, -.06, .06), clamp(fo, 0., 1.4), 1.);
 }`;
 
 /* ------------------------------------------------------------------ dauphin de verre */
 export const DOLPHIN_VS = /* glsl */`
 precision highp float;
 uniform mat4 modelMatrix, viewMatrix, projectionMatrix;
-uniform float uPhase, uAmp;
+// la colonne : 9 vertèbres du rostre (0) à la caudale (8). La peau suit les deux vertèbres voisines.
+uniform vec4 uQ[9]; uniform vec3 uP[9]; uniform vec2 uFin; uniform float uTip;
 in vec3 position; in vec3 normal;
 #ifdef AO
 in float ao; out float vAo;
 #endif
 out vec3 vW; out vec3 vN; out vec3 vO; out vec3 vNo;
+vec3 rot(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main() {
-  // ondulation dorso-ventrale : nulle à la tête, maximale à la caudale
-  float sw = clamp((.24 - position.x) / .74, 0., 1.), ww = sw * sw, ph = uPhase - position.x * 5.2;
-  vec3 p = position, n = normal; p.y += uAmp * ww * sin(ph);
-  float dsw = sw > 0. && sw < 1. ? -1. / .74 : 0.;
-  n.x -= uAmp * (2. * sw * dsw * sin(ph) + ww * cos(ph) * -5.2) * n.y;
-  vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; vN = mat3(modelMatrix) * n; vO = position; vNo = n;
+  vec3 p = position, n = normal; float sd = p.z < 0. ? -1. : 1.;
+  // pectorales : elles pivotent à l'épaule
+  float wf = smoothstep(.0, .085, dot(vec2(abs(p.z) - .078, -.066 - p.y), vec2(.74, .67))) * smoothstep(-.02, .10, p.x) * smoothstep(.34, .28, p.x);
+  if (wf > 0.) {
+    float a = (sd > 0. ? uFin.y : uFin.x) * wf * -sd, c = cos(a), s = sin(a); vec2 r = p.yz - vec2(-.066, .078 * sd);
+    p.yz = vec2(-.066, .078 * sd) + vec2(c * r.x - s * r.y, s * r.x + c * r.y); n.yz = vec2(c * n.y - s * n.z, s * n.y + c * n.z);
+  }
+  // caudale : le bout des lobes traîne derrière le mouvement
+  float lobe = abs(p.z) / .195; p.y -= uTip * lobe * lobe * smoothstep(-.36, -.46, p.x);
+  float f = clamp((.5 - p.x) * 8., 0., 7.9999); int i = int(f); float l = f - float(i), w = l * l * (3. - 2. * l);   // la forme suit une courbe douce, la lumière un pli régulier
+  vec4 qa = uQ[i], qb = uQ[i + 1]; vec3 va = vec3(p.x - .5 + float(i) * .125, p.yz), vb = vec3(va.x + .125, p.yz);
+  p = mix(uP[i] + rot(qa, va), uP[i + 1] + rot(qb, vb), w); n = normalize(mix(rot(qa, n), rot(qb, n), l));
+  vec4 W = modelMatrix * vec4(p, 1.); vW = W.xyz; vN = n; vO = position; vNo = normal;
 #ifdef AO
   vAo = ao;
 #endif
-  gl_Position = projectionMatrix * viewMatrix * w;
+  gl_Position = projectionMatrix * viewMatrix * W;
 }`;
 export const DOLPHIN_FS = CHUNK + /* glsl */`
 uniform sampler2D tGrab, tProbe; uniform mat4 viewMatrix;
@@ -384,6 +409,36 @@ void main() {
   }
   if (uUnder > .5) c = waterFog(c, dist);
   o = vec4(max(c, 0.), 1.);
+}`;
+
+// le dauphin sous la surface, vu d'en haut : peint avant l'eau, qui le plie et le trouble ensuite
+export const DOLPHIN_SUB_FS = CHUNK + /* glsl */`
+in vec3 vW; in vec3 vN; in vec3 vO; in vec3 vNo;
+#ifdef AO
+in float vAo;
+#endif
+out vec4 o;
+void main() {
+  if (vW.y > uLevel + .02) discard;
+  vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(uCam - vW); float nv = clamp(dot(N, V), 0., 1.), ao = 1.;
+#ifdef AO
+  ao = vAo;
+#endif
+  float belly = smoothstep(.35, -.75, normalize(vNo).y), up = clamp(N.y * .6 + .4, 0., 1.);
+  vec3 c = mix(vec3(.035, .075, .78), vec3(.24, .36, 1.35), belly) * (.42 + .62 * up) * mix(.45, 1., ao);
+  float cs = caustics(vW.xz * .62 + vW.y * .2, 1.); c += cs * cs * up * vec3(.34, .56, 1.6) * 1.1;
+  c += vec3(.20, .42, 1.7) * pow(1. - nv, 2.6) * .75;
+  vec3 h = normalize(V + normalize(vec3(-.3, 1., .3))); c += vec3(.8, .85, 1.1) * pow(clamp(dot(N, h), 0., 1.), 60.) * .55;
+  o = vec4(c, mix(.88, .99, pow(1. - nv, 1.6)));
+}`;
+// son ombre au fond : une distance à la colonne, plus floue quand il remonte
+export const SHADOW_FS = /* glsl */`
+precision highp float; uniform vec3 uS[9]; uniform vec2 uSoft; in vec3 vW; out vec4 o;
+void main() {
+  float d = 9.;
+  for (int i = 0; i < 8; i++) { vec2 a = uS[i].xy, b = uS[i + 1].xy - a, q = vW.xz - a; float h = clamp(dot(q, b) / max(dot(b, b), 1e-5), 0., 1.); d = min(d, length(q - b * h) - mix(uS[i].z, uS[i + 1].z, h)); }
+  float s = smoothstep(uSoft.x, -uSoft.x * .6, d) * uSoft.y; o = vec4(mix(vec3(1.), vec3(.10, .13, .34), s), 1.);
 }`;
 
 /* ------------------------------------------------------------------ rendu final */

@@ -22,8 +22,16 @@ Trois lieux en pierre claire, bois et émail bleu : **le salon**, **la piscine**
 
 - **La régie lumière.** À chaque étape, la lumière se pose sur l'objet dont on parle et le reste du lieu passe en pénombre (`light` et `dusk` dans `STATIONS`). Elle remplace les voiles et dégradés habituels.
 - **La navigation est une ligne d'eau** : le dauphin du logo avance sur les flotteurs. Défilement, flèches, clavier, menu : tout mène aux mêmes neuf étapes.
-- **Le dauphin** de verre plonge entre deux étapes, saute à l'arrivée, suit le visiteur du regard. L'eau du bassin répond au doigt et à la souris.
+- **Le dauphin vit sa vie.** Il nage, glisse, fait demi-tour, souffle, saute, se dresse pour regarder. On le touche : il part en vrille. On touche l'eau : il vient voir. Fiche ouverte, il se calme. L'eau du bassin répond au doigt et à la souris.
 - **Les textes** : Emmy parle à la première personne dans les fiches ; la légende dit simplement ce qu'on regarde. Une fiche = une idée ; les fiches alternent bleu Majorelle et terre cuite.
+
+## Le dauphin (`assets/js/dolphin.js`)
+
+- **Un corps.** Neuf vertèbres : le buste décide, l'arrière suit le chemin déjà parcouru. Le dos se courbe dans les virages et s'arque dans les sauts.
+- **Une physique.** Vitesse, élan, rayon de virage, roulis dans les courbes ; en l'air, seule la pesanteur (`G_AIR`, un peu adoucie). `LEAP_V` et `LEAP_PITCH` règlent la hauteur du saut.
+- **Des envies.** `compose()` enchaîne nage, vrille, saut, repos et redressement. Il choisit où aller d'après ce que la caméra de l'étape montre, en évitant les parois, les lanternes et la légende (`low` / `lowM` dans `STATIONS`).
+- **Une trace.** Gerbes, écume, ronds, sillage, bulles, souffle, ombre au fond. Vu d'en haut, il est peint avant l'eau, qui le réfracte à sa vraie profondeur.
+- **Mouvements réduits :** il se repose à sa place, sans saut ni trajet.
 
 ## Les gestes (`assets/js/motion.js`)
 
@@ -82,6 +90,7 @@ index.html               tout le contenu (référencement, lecteurs d'écran, ve
 assets/css/style.css     feuille de style
 assets/js/app.js         contenu : étapes, régie lumière, tarifs, réservation, menu, son
 assets/js/motion.js      les gestes de l'interface
+assets/js/dolphin.js     le dauphin : corps, nage, sauts, humeur
 assets/js/scene-app.js   visite : caméra, défilement, plaques, dauphin, garde-fous
 assets/js/world.js       moteur : décor, eau, reflets, dauphin, feu
 assets/js/shaders.js     programmes graphiques

@@ -47,7 +47,7 @@ const STATIONS = [
     cam: [0, 0.85, 9.5], look: [0, 2.05, 0], fov: 50,
     camM: [0, 0.85, 9.9], lookM: [0, 1.72, 0], fovM: 60,
     light: [0, 1.9, 3.2, 4.6], dusk: [0.34, 0.32, 0.42],
-    dolphin: [0, -3.0],
+    dolphin: [0, -3.0], low: -0.64, lowM: -0.42,
     line: 'Bienvenue chez MyLizaSwim.',
   },
   {
@@ -56,7 +56,7 @@ const STATIONS = [
     cam: [0, 1.75, 2.3], look: [0, 1.15, -14], fov: 50,
     camM: [0, 1.85, 1.6], lookM: [0, 1.1, -14], fovM: 70,
     light: [0, 0.4, -7.5, 9], dusk: [0.55, 0.52, 0.66],
-    dolphin: [0, -4.6],
+    dolphin: [1.0, -6.0], dolphinM: [0, -4.6], low: -0.32,
     line: 'Sensation, Expression, Application. Cliquez pour en savoir plus sur la méthode MyLizaSwim.',
   },
   {
@@ -72,7 +72,7 @@ const STATIONS = [
     cam: [0, 1.35, -6.6], look: [0, 1.95, 3.0], fov: 50,
     camM: [0, 1.6, -11.2], lookM: [0, 1.5, 3.0], fovM: 60,
     light: [0, 0.6, 0.6, 4.6], dusk: [0.36, 0.34, 0.48],
-    dolphin: [-2.2, -1.9], dolphinM: [-0.8, -4.4],
+    dolphin: [-2.2, -1.9], dolphinM: [-0.8, -4.4], low: -0.62,
     line: 'Un plot par âge : bébés nageurs, enfants, ados et adultes.',
   },
   {
@@ -418,7 +418,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.22);
   }
-  function splash() {
+  function splash(p = 1) {
     if (!on) return;
     const t = ctx.currentTime;
     const len = Math.floor(ctx.sampleRate * 0.5);
@@ -428,8 +428,17 @@ const Sound = (() => {
     const s = ctx.createBufferSource(); s.buffer = buf;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
     bp.frequency.setValueAtTime(2400, t); bp.frequency.exponentialRampToValueAtTime(500, t + 0.4);
-    const g = ctx.createGain(); g.gain.value = 0.35;
+    const g = ctx.createGain(); g.gain.value = 0.35 * p;
     s.connect(bp).connect(g).connect(master); s.start(t);
+  }
+  // le souffle du dauphin quand il fait surface
+  function blow() {
+    if (!on) return;
+    const t = ctx.currentTime, len = Math.floor(ctx.sampleRate * 0.55), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.min(1, k * 14) * Math.pow(1 - k, 2.4); }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = buf;
+    f.type = 'bandpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(1700, t); f.frequency.exponentialRampToValueAtTime(700, t + 0.5); g.gain.value = 0.10;
+    s.connect(f).connect(g).connect(master); s.start(t);
   }
   function setUnderwater(u) {
     if (!ctx || !lp) return;
@@ -444,7 +453,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
     o.connect(g).connect(master); o.start(t); o.stop(t + 0.18);
   }
-  return { toggle, bloop, splash, drop, setUnderwater };
+  return { toggle, bloop, splash, blow, drop, setUnderwater };
 })();
 const soundBtn = $('#soundBtn');
 soundBtn.addEventListener('click', () => {

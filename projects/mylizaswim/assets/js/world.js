@@ -191,9 +191,11 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
   const drops = Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0));
   const dropQueue = [];
   const waterGeo = new THREE.PlaneGeometry(7.5, 16, low ? 44 : 72, low ? 94 : 154); waterGeo.rotateX(-Math.PI / 2); waterGeo.translate(0, 0, -8);
-  const waterU = { ...G, ...zoneU.hall, tWN: { value: FLAT }, tTile: { value: BLACK }, uAmp: { value: 0.085 } };
+  const waterU = { ...G, ...zoneU.hall, tWN: { value: FLAT }, tTile: { value: BLACK }, uAmp: { value: 0.085 }, uDol: { value: new THREE.Vector4(0, -1, 0, 0) } };
   const water = new THREE.Mesh(waterGeo, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.WATER_VS, fragmentShader: S.WATER_FS, uniforms: waterU, side: THREE.DoubleSide, transparent: true, depthWrite: true, blending: THREE.NoBlending }));
   water.renderOrder = 10; water.frustumCulled = false; scene.add(water);
+  const foamDrops = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)), foamQueue = [];
+  function foam(x, z, r = 0.3, power = 0.6) { if (foamQueue.length < 24) foamQueue.push([x, z, Math.max(0.1, r), power]); }
   function ripple(x, z, size = 1, power = 1) { if (dropQueue.length < 24) dropQueue.push([x, z, Math.max(0.09, size * 0.24), power * 0.012]); }
 
   /* ---------- les trois lanternes de verre (Sensation, Expression, Application) ---------- */
@@ -296,8 +298,12 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
   const fireflies = cloud(low ? 18 : 34, [1, 0.62, 0.24], [-9, 0.3, -36, 9, 2.6, -23], 0.030, 1.4);
   const bubbles = cloud(low ? 50 : 110, [0.45, 0.62, 1.2], [-3.4, -1.55, -9.5, 2.5, LEVEL - 0.03, -1], 0.022, 0.9);
   bubbles.m.visible = false;
-  const spray = cloud(140, [0.75, 0.85, 1.25], [0, -90, 0, 0, -90, 0], 0.050, 0.0);
-  const sprayV = new Float32Array(140 * 3); let sprayI = 0;
+  const SPN = low ? 170 : 300;      // gouttes en l'air
+  const spray = cloud(SPN, [0.75, 0.85, 1.25], [0, -90, 0, 0, -90, 0], 0.040, 0.0);
+  const sprayV = new Float32Array(SPN * 3); let sprayI = 0;
+  const TRN = low ? 60 : 120;       // bulles qu'il laisse derrière lui
+  const trail = cloud(TRN, [0.42, 0.58, 1.15], [0, -90, 0, 0, -90, 0], 0.030, 0.0);
+  const trailV = new Float32Array(TRN * 3); let trailI = 0;
   const rays = new THREE.Group(); scene.add(rays); rays.visible = false;
   {
     const g = new THREE.PlaneGeometry(6, 1.6); disposables.push(g);
@@ -324,16 +330,23 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
   /* ---------- dauphins de verre ---------- */
   const swimmers = [];
   function makeDolphin(scale) {
-    const swim = { uPhase: { value: 0 }, uAmp: { value: 0.022 } };
+    const v3s = (n) => Array.from({ length: n }, () => v3());
+    const swim = { uQ: { value: Array.from({ length: 9 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uP: { value: v3s(9) }, uFin: { value: new THREE.Vector2() }, uTip: { value: 0 } };
     const u = { ...G, ...zoneU.hall, ...swim, uAmb: { value: v3(0.10, 0.12, 0.42) }, uGlassLod: { value: 1.4 } };
     const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.DOLPHIN_VS, fragmentShader: S.DOLPHIN_FS, uniforms: u, transparent: true, depthWrite: true, blending: THREE.NoBlending });
-    disposables.push(mat);
-    const root = new THREE.Group(), pitch = new THREE.Group(), body = new THREE.Group(); root.add(pitch); pitch.add(body); root.scale.setScalar(scale); scene.add(root);
-    const d = { root, pitch, body, swim, mat, mesh: null }; swimmers.push(d);
+    const subMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.DOLPHIN_VS, fragmentShader: S.DOLPHIN_SUB_FS, uniforms: u, transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); // l'alpha garde sa trace : l'eau saura où il est
+    const shU = { uS: { value: v3s(9) }, uSoft: { value: new THREE.Vector2(0.2, 0.4) } };
+    const shMat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float; uniform mat4 modelMatrix, viewMatrix, projectionMatrix; in vec3 position; out vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: S.SHADOW_FS, uniforms: shU, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -16, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor });
+    disposables.push(mat, subMat, shMat);
+    const root = new THREE.Group(); root.scale.setScalar(scale); scene.add(root);
+    const shG = new THREE.PlaneGeometry(3.2, 3.2); shG.rotateX(-Math.PI / 2); disposables.push(shG);
+    const shadow = new THREE.Mesh(shG, shMat); shadow.position.y = -1.57; shadow.renderOrder = 2; scene.add(shadow);
+    // volume à viser : plus généreux que le corps, il suit le buste
+    const pick = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), pickBoxMat); pick.scale.set(1.08, 0.62, 0.5); pick.visible = false; root.add(pick); disposables.push(pick.geometry);
+    const d = { root, scale, swim, mat, subMat, shadow, shU, pick, mesh: null, sub: null, eyes: [], eyeAt: [] }; swimmers.push(d);
     return d;
   }
   const dolphin = makeDolphin(1.5);
-  const calf = makeDolphin(0.78); calf.root.visible = false;
   const loadDolphin = fetchBuf('assets/models/dolphin.bin').then((buf) => {
     const dv = new DataView(buf), nv = dv.getUint32(4, true), ni = dv.getUint32(8, true), k = dv.getFloat32(12, true);
     const g = new THREE.BufferGeometry(); let o = 16;
@@ -341,13 +354,13 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
     const pos = new Float32Array(nv * 3), ao = new Float32Array(nv), nr = new Float32Array(nv * 3);
     for (let i = 0; i < nv; i++) { for (let c = 0; c < 3; c++) { pos[i * 3 + c] = (i16[i * 3 + c] / 32767) * k; nr[i * 3 + c] = n8[i * 4 + c] / 127; } ao[i] = n8[i * 4 + 3] > 0 ? n8[i * 4 + 3] / 127 : 1; }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); g.setAttribute('ao', new THREE.BufferAttribute(ao, 1));
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(o, o + ni * 2)), 1)); g.computeBoundingSphere(); disposables.push(g);
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(o, o + ni * 2)), 1)); g.boundingSphere = new THREE.Sphere(v3(), 0.95); disposables.push(g);
     const eyeG = new THREE.SphereGeometry(0.0115, 20, 14); disposables.push(eyeG);
     swimmers.forEach((d) => {
-      d.mat.defines.AO = 1; d.mat.needsUpdate = true;
-      d.mesh = new THREE.Mesh(g, d.mat); d.mesh.renderOrder = 20; d.body.add(d.mesh);
-      const e = d.eyes = [];
-      [-1, 1].forEach((s) => { const m = new THREE.Mesh(eyeG, prop('hall', '#05071C', { rough: 0.05, lo: [0.1, 0.1, 0.3], hi: [0.4, 0.4, 0.6] })); m.position.set(EYE[0], EYE[1], EYE[2] * s); m.scale.set(1.2, 0.86, 0.62); m.rotation.y = -0.32 * s; m.renderOrder = 21; m.material.transparent = true; d.body.add(m); e.push(m); });
+      [d.mat, d.subMat].forEach((m) => { m.defines.AO = 1; m.needsUpdate = true; });
+      d.mesh = new THREE.Mesh(g, d.mat); d.mesh.renderOrder = 20; d.mesh.raycast = () => {}; d.root.add(d.mesh);
+      d.sub = new THREE.Mesh(g, d.subMat); d.sub.renderOrder = 3; d.sub.raycast = () => {}; d.root.add(d.sub);
+      [-1, 1].forEach((s) => { const m = new THREE.Mesh(eyeG, prop('hall', '#05071C', { rough: 0.05, lo: [0.1, 0.1, 0.3], hi: [0.4, 0.4, 0.6] })); m.scale.set(1.2, 0.86, 0.62); m.renderOrder = 21; m.material.transparent = true; m.raycast = () => {}; d.root.add(m); d.eyes.push(m); d.eyeAt.push({ p: v3(EYE[0], EYE[1], EYE[2] * s), yaw: -0.32 * s }); });
     });
   });
   const EYE = [0.3235, -0.0375, 0.0535];
@@ -373,7 +386,7 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
   const tri = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const fsScene = new THREE.Scene(), fsCam = new THREE.Camera(), fsMesh = new THREE.Mesh(tri); fsMesh.frustumCulled = false; fsScene.add(fsMesh);
   const pass = (frag, uniforms) => { const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.QUAD_VS, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending }); disposables.push(m); return m; };
-  const ripM = pass(S.RIPPLE_FS, { tSrc: { value: null }, uDrop: { value: drops } });
+  const ripM = pass(S.RIPPLE_FS, { tSrc: { value: null }, uDrop: { value: drops }, uFoam: { value: foamDrops } });
   const downM = pass(S.DOWN_FS, { tSrc: { value: null }, uFirst: { value: 0 } });
   const upM = pass(S.UP_FS, { tSrc: { value: null }, tAdd: { value: null }, uMix: { value: 0.85 } });
   const finalM = pass(S.FINAL_FS, { tSrc: { value: null }, tBloom: { value: null }, uTime: G.uTime, uUnder: G.uUnder, uExpo: { value: 1.0 }, uBloom: { value: 0.16 }, uFade: { value: 1 }, uSoft: { value: 0 }, uAspect: { value: 1 } });
@@ -403,7 +416,7 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
     mirror.matrixWorldInverse.copy(mirror.matrixWorld).invert();
     mirror.projectionMatrix.copy(camera.projectionMatrix); mirror.projectionMatrix.elements[8] *= -1; mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
     G.uVPm.value.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse);
-    const hide = [water, zoneRoot.pool, grabber, rays, bubbles.m, spray.m]; const was = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; });
+    const hide = [water, zoneRoot.pool, grabber, rays, bubbles.m, spray.m, trail.m, dolphin.shadow]; if (dolphin.sub) hide.push(dolphin.sub); const was = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; });
     G.uMirror.value = 1; G.uPlanar.value = 0; G.tPlanar.value = BLACK; G.uCam.value.setFromMatrixPosition(mirror.matrixWorld);
     renderer.setRenderTarget(rtPlanar); renderer.render(scene, mirror);
     hide.forEach((o, i) => { o.visible = was[i]; });
@@ -420,6 +433,7 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
     // on n'affiche que les pièces utiles à la vue
     const inHall = cz < 3.4 && cz > -20.1;
     zoneRoot.salon.visible = cz > 3.0 || (inHall && fwd.z > -0.2);
+    groups.enseigne.root.visible = cz > 4.4 || fwd.z < 0;      // vue du bassin, on la lirait à l'envers
     zoneRoot.terrasse.visible = cz < -20 || (fwd.z < 0.15 && cz < 14); zoneRoot.hall.visible = cz > -20.1 || fwd.z > -0.3; zoneRoot.pool.visible = zoneRoot.hall.visible;
     sky.visible = zoneRoot.terrasse.visible; water.visible = zoneRoot.hall.visible;
     flames[0].visible = zoneRoot.terrasse.visible; flames[1].visible = zoneRoot.salon.visible; fireflies.m.visible = cz < -18; dust[0].m.visible = zoneRoot.hall.visible && !state.underwater; dust[1].m.visible = zoneRoot.salon.visible && cz > 3;
@@ -437,25 +451,37 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
     drift(dust[0], 0.03, 0.05, 0.4); drift(dust[1], 0.015, 0.03, 0.3); drift(bubbles, 0.16, 0.03, -1.55);
     if (fireflies.m.visible) { drift(fireflies, 0.02, 0.16, 0.3); for (let i = 0; i < fireflies.seed.length; i++) fireflies.a[i] = Math.pow(Math.max(0, Math.sin(t * 0.7 + fireflies.seed[i] * 4)), 3) * 1.6; fireflies.g.attributes.alpha.needsUpdate = true; }
     let live = false;
-    for (let i = 0; i < 140; i++) if (spray.a[i] > 0) { live = true; sprayV[i * 3 + 1] -= 7.5 * dt; for (let c = 0; c < 3; c++) spray.p[i * 3 + c] += sprayV[i * 3 + c] * dt; spray.a[i] -= dt * 0.9; if (spray.p[i * 3 + 1] < LEVEL) { spray.a[i] = 0; if (i % 9 === 0) ripple(spray.p[i * 3], spray.p[i * 3 + 2], 0.4, 0.3); } }
+    for (let i = 0; i < SPN; i++) if (spray.a[i] > 0) { live = true; sprayV[i * 3 + 1] -= 6.6 * dt; for (let c = 0; c < 3; c++) spray.p[i * 3 + c] += sprayV[i * 3 + c] * dt; spray.a[i] -= dt * 0.9; if (spray.p[i * 3 + 1] < LEVEL) { spray.a[i] = 0; if (i % 9 === 0) ripple(spray.p[i * 3], spray.p[i * 3 + 2], 0.4, 0.3); } }
     if (live || spray.m.visible) { spray.g.attributes.position.needsUpdate = true; spray.g.attributes.alpha.needsUpdate = true; } spray.m.visible = live;
+    live = false;
+    for (let i = 0; i < TRN; i++) if (trail.a[i] > 0) { live = true; const k = Math.exp(-2.6 * dt); trailV[i * 3] *= k; trailV[i * 3 + 2] *= k; trailV[i * 3 + 1] += (0.42 - trailV[i * 3 + 1]) * (1 - k); for (let c = 0; c < 3; c++) trail.p[i * 3 + c] += trailV[i * 3 + c] * dt; trail.p[i * 3] += Math.sin(t * 5 + i) * 0.05 * dt; trail.a[i] -= dt * 0.34; if (trail.p[i * 3 + 1] > LEVEL - 0.02) trail.a[i] = 0; }
+    if (live || trail.m.visible) { trail.g.attributes.position.needsUpdate = true; trail.g.attributes.alpha.needsUpdate = true; } trail.m.visible = live;
+    trail.m.renderOrder = state.underwater ? 28 : 4;   // vues d'en haut, elles passent dans l'eau
+    swimmers.forEach((d) => { if (d.sub) d.sub.visible = d.shadow.visible = zoneRoot.pool.visible; if (d.sub && state.underwater) d.sub.visible = false; });
+    { const p = dolphin.root.position; waterU.uDol.value.set(p.x, Math.min(p.y, LEVEL - 0.05), p.z, dolphin.sub && dolphin.sub.visible ? 1 : 0); }
     // une goutte de temps en temps : l'eau n'est jamais tout à fait immobile
     dropT -= dt; if (dropT < 0) { dropT = 1.6 + Math.random() * 2.6; ripple(-3 + Math.random() * 6, -1 - Math.random() * 13, 0.7, 0.45); }
-    if (!water.visible) { dropQueue.length = 0; return; }
+    if (!water.visible) { dropQueue.length = foamQueue.length = 0; return; }
     simT = Math.min(simT + dt, 0.05);
     while (simT >= 1 / 60) {
       simT -= 1 / 60;
       for (let i = 0; i < 6; i++) { const d = dropQueue.shift(); if (d) drops[i].set(...d); else drops[i].set(0, 0, 1, 0); }
+      for (let i = 0; i < 4; i++) { const d = foamQueue.shift(); if (d) foamDrops[i].set(...d); else foamDrops[i].set(0, 0, 1, 0); }
       ripM.uniforms.tSrc.value = ripA.texture; draw(ripM, ripB); [ripA, ripB] = [ripB, ripA];
     }
     G.tRip.value = ripA.texture;
   }
-  function splash(x, z, n = 30, power = 1) {
+  // une goutte lancée en l'air ; une bulle lâchée sous l'eau
+  function drop(x, y, z, vx, vy, vz, a = 0.8) { const i = sprayI; sprayI = (sprayI + 1) % SPN; spray.p.set([x, y, z], i * 3); sprayV.set([vx, vy, vz], i * 3); spray.a[i] = a; }
+  function bubble(x, y, z, vx = 0, vy = 0, vz = 0, a = 0.8) { const i = trailI; trailI = (trailI + 1) % TRN; trail.p.set([x, y, z], i * 3); trailV.set([vx, vy, vz], i * 3); trail.a[i] = a; }
+  // gerbe : une couronne qui s'ouvre, emportée par l'élan (dx, dz)
+  function splash(x, z, n = 30, power = 1, dx = 0, dz = 0) {
     for (let k = 0; k < n; k++) {
-      const i = sprayI; sprayI = (sprayI + 1) % 140; const a = Math.random() * TAU, sp = (0.3 + Math.random() * 1.1) * power;
-      spray.p.set([x + Math.cos(a) * 0.12, LEVEL + 0.02, z + Math.sin(a) * 0.12], i * 3); sprayV.set([Math.cos(a) * sp, (1.1 + Math.random() * 1.9) * power, Math.sin(a) * sp], i * 3); spray.a[i] = 0.55 + Math.random() * 0.4;
+      const a = Math.random() * TAU, sp = (0.25 + Math.random() * 0.95) * power, up = (0.7 + Math.random() * 1.9) * power, r = 0.08 + Math.random() * 0.14 * power;
+      drop(x + Math.cos(a) * r, LEVEL + 0.02, z + Math.sin(a) * r, Math.cos(a) * sp + dx * (0.2 + Math.random() * 0.5), up, Math.sin(a) * sp + dz * (0.2 + Math.random() * 0.5), 0.5 + Math.random() * 0.45);
     }
-    ripple(x, z, 1.5 * power, 2.4 * power); ripple(x + 0.1, z - 0.1, 0.9 * power, -1.6 * power);
+    ripple(x, z, 1.6 * power, 4.2 * power); ripple(x + 0.1, z - 0.1, 0.9 * power, -2.8 * power);
+    foam(x, z, 0.18 + 0.26 * power, 0.75 * power);
   }
 
   function render(camera) {
@@ -507,7 +533,7 @@ export function createWorld(renderer, { quality = 'high', onProgress = () => {} 
   }
 
   return {
-    scene, update, render, resize, ready, compile, clickables, anchors, lightSign, signRoot: groups.enseigne.root, dolphin, calf, splash, ripple, state, swimmers, uniforms: { G, final: finalM.uniforms, water: waterU },
+    scene, update, render, resize, ready, compile, clickables, anchors, lightSign, signRoot: groups.enseigne.root, dolphin, splash, ripple, foam, drop, bubble, floaters, state, swimmers, uniforms: { G, final: finalM.uniforms, water: waterU },
     setLowFx: (on) => { state.planar = !on; low = on || low; resize(); },
     stop: () => { clearInterval(screenTimer); [rtMain, rtGrab, rtPlanar, ripA, ripB, ...bloom.flat()].forEach((t) => t?.dispose()); disposables.forEach((d) => d.dispose()); },
   };

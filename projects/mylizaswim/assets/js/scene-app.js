@@ -6,6 +6,7 @@
 ================================================================== */
 import * as THREE from 'three';
 import { createWorld } from './world.js';
+import { createSwimmer } from './dolphin.js';
 import { hop, reveal, ropeWave } from './motion.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -14,11 +15,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const easeIO = (t) => t * t * t * (t * (t * 6 - 15) + 10); // départ et arrivée sans à-coup
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
-const TAU = Math.PI * 2;
-const angleDamp = (a, b, k, dt) => {
-  let d = ((b - a) % TAU + TAU + Math.PI) % TAU - Math.PI;
-  return a + d * (1 - Math.exp(-k * dt));
-};
+const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function start(ctx) {
@@ -115,7 +112,7 @@ export function start(ctx) {
     sheetW = sheet.offsetWidth; sheetH = sheet.offsetHeight;
     measureMascot();
   }
-  on(window, 'resize', resize);
+  on(window, 'resize', () => { resize(); if (dolphinGoal >= 0) frameEye(dolphinGoal); });
 
   /* ---------- navigation ---------- */
   function goTo(i, { open = false, sub = null, instant = false } = {}) {
@@ -416,139 +413,50 @@ export function start(ctx) {
   on($('#nextBtn'), 'click', () => goTo(Math.round(S.target) + 1));
   let mascotTimer = 0;
 
-  /* ---------- dauphin ---------- */
-  const D = {
-    pos: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0,
-    mode: 'idle', path: null, trick: null, goal: -1, pendingGoal: null,
-    phase: 0, amp: 0.025, freq: 3, orbitA: 0,
-  };
+  /* ---------- dauphin : il vit sa vie (dolphin.js), ici on lui dit où est le visiteur ---------- */
   const lvl = () => world.state.level;
-  const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-  function orbitPoint(i, a, out) {
-    const o = STATIONS[i].orbit;
-    return out.set(o.c[0] + Math.cos(a) * o.r, o.c[1] + Math.sin(a * 2) * 0.12, o.c[2] + Math.sin(a) * o.r);
+  const swimmer = createSwimmer(dolphin, {
+    level: lvl(), floaters: world.floaters, splash: world.splash, ripple: world.ripple, foam: world.foam, drop: world.drop, bubble: world.bubble,
+    sound: { splash: (p) => Sound.splash(p), blow: () => Sound.blow?.() },
+  });
+  let dolphinGoal = -1, dolphinSoon = null;
+  const eye = new THREE.PerspectiveCamera(); // la vue de l'étape visée : il choisit où nager d'après elle, même pendant un trajet de caméra
+  const eyeAt = new THREE.Vector3(), gaze = new THREE.Vector3();
+  const visitor = { cam: eye, gaze, calm: false, still: reduceMotion, low: (x) => { const st = STATIONS[Math.max(dolphinGoal, 0)]; return mob ? st.lowM || -0.56 : Math.abs(x) > 0.42 && dolphinGoal > 0 ? -0.7 : st.low || -0.42; } }; // sous cette hauteur d'écran, la légende
+  function frameEye(i) {
+    stationPose(i, eye.position, eyeAt); eye.lookAt(eyeAt);
+    eye.fov = fovAt(i); eye.aspect = W / H;
+    const [ox, oy] = frameOffset(i); eye.setViewOffset(W, H, ox * W, oy * H, W, H); // recalcule aussi la projection
+    eye.updateMatrixWorld();
   }
-  const spotOf = (st) => (mob && st.dolphinM) || st.dolphin; // en portrait, l'eau visible n'est pas au même endroit
-  function placeDolphin(i) {
-    D.goal = i; D.path = null; D.trick = null;
-    if (STATIONS[i].orbit) { D.mode = 'orbit'; D.orbitA = 0; orbitPoint(i, 0, D.pos); }
-    else { D.mode = 'idle'; const [x, z] = spotOf(STATIONS[i]); D.pos.set(x, lvl() + 0.07, z); }
-    dolphin.root.position.copy(D.pos);
-  }
-  // trajet : plongée, nage sous la surface sur une courbe, puis saut à l'arrivée
-  function travelTo(i) {
+  function dolphinSpot(i) {
     const st = STATIONS[i];
-    const from = D.pos.clone();
-    const toOrbit = !!st.orbit;
-    let tx, ty, tz;
-    if (toOrbit) {
-      D.orbitA = Math.atan2(from.z - st.orbit.c[2], from.x - st.orbit.c[0]);
-      const q = orbitPoint(i, D.orbitA, new THREE.Vector3());
-      tx = q.x; ty = q.y; tz = q.z;
-    } else { [tx, tz] = spotOf(st); ty = lvl() + 0.07; }
-    const dx = tx - from.x, dz = tz - from.z;
-    const dist = Math.hypot(dx, dz);
-    const side = Math.random() < 0.5 ? -1 : 1;
-    const cx = clamp(from.x + dx / 2 - dz * 0.3 * side, -3.0, 3.0);
-    const cz = clamp(from.z + dz / 2 + dx * 0.3 * side, -15.2, -0.8);
-    D.path = {
-      fx: from.x, fy: from.y, fz: from.z, cx, cz, tx, ty, tz, t: 0, toOrbit, breached: false,
-      dur: clamp(1.5 + dist * 0.22, 1.9, 4.8), h: clamp(0.75 + dist * 0.06, 0.85, 1.5),
-    };
-    D.mode = 'travel';
-    if (from.y > lvl() - 0.12) { world.splash(from.x, from.z, 16, 0.5); Sound.splash(); }
+    if (st.orbit) return { x: st.orbit.c[0], z: st.orbit.c[2], under: true };
+    const [x, z] = (mob && st.dolphinM) || st.dolphin; // en portrait, l'eau visible n'est pas au même endroit
+    return { x, z, under: false };
   }
-  function pathPoint(p, u, out) {
-    const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
-    const x = a * p.fx + b * p.cx + c * p.tx;
-    const z = a * p.fz + b * p.cz + c * p.tz;
-    const L = lvl();
-    const LEAP = 0.74;
-    let y;
-    if (p.toOrbit) y = lerp(L - 0.7 * Math.sin(Math.PI * 0.5 * Math.min(u / 0.6, 1)), p.ty, smooth(0.45, 1, u));
-    else if (u < LEAP) y = L - 0.72 * Math.sin(Math.PI * (u / LEAP));
-    else { const k = (u - LEAP) / (1 - LEAP); y = L + 4 * p.h * k * (1 - k) - 0.18 * k; }
-    if (p.fy < L - 0.2) y = lerp(p.fy, y, smooth(0, 0.3, u));
-    return out.set(x, y, z);
+  function placeDolphin(i) {
+    dolphinGoal = i; dolphinSoon = null; frameEye(i); gaze.copy(eye.position);
+    swimmer.look(visitor); swimmer.place(dolphinSpot(i));
   }
-  function trick() {
-    if (D.mode !== 'idle') return;
-    D.trick = { t: 0, dur: 1.25, x: D.pos.x, z: D.pos.z };
-    D.mode = 'trick';
-    world.splash(D.pos.x, D.pos.z, 18, 0.55);
-    Sound.splash();
-  }
-  const tA = new THREE.Vector3(), tB = new THREE.Vector3(), dir = new THREE.Vector3();
-  function orient(d, dt, k) {
-    const hz = Math.hypot(d.x, d.z);
-    if (hz + Math.abs(d.y) < 1e-6) return;
-    const prev = D.yaw;
-    D.yaw = angleDamp(D.yaw, Math.atan2(-d.z, d.x), k, dt);
-    const turn = ((D.yaw - prev) % TAU + TAU + Math.PI) % TAU - Math.PI;
-    D.pitch = damp(D.pitch, Math.atan2(d.y, Math.max(hz, 1e-4)), k, dt);
-    D.roll = damp(D.roll, clamp(-turn / Math.max(dt, 1e-3) * 0.1, -0.55, 0.55), 4, dt);
-  }
+  const trick = () => { if (!reduceMotion) swimmer.leap(1); };
   function updateDolphin(t, dt) {
-    const L = lvl();
-    if (!intro && D.pendingGoal !== null && (D.mode === 'idle' || D.mode === 'orbit') && t >= D.pendingGoal.at) {
-      const i = D.pendingGoal.i;
-      D.pendingGoal = null;
-      if (i !== D.goal) { D.goal = i; if (reduceMotion) placeDolphin(i); else travelTo(i); }
+    if (!intro && dolphinSoon && t >= dolphinSoon.at) {
+      const { i } = dolphinSoon; dolphinSoon = null;
+      if (i !== dolphinGoal) { if (reduceMotion) placeDolphin(i); else { dolphinGoal = i; frameEye(i); swimmer.travel(dolphinSpot(i)); } }
     }
-    let amp = 0.022, freq = 3.2;
-    if (D.mode === 'travel') {
-      const p = D.path;
-      p.t += dt / p.dur;
-      const u = Math.min(p.t, 1);
-      pathPoint(p, u, D.pos);
-      pathPoint(p, Math.max(u - 0.01, 0), tA);
-      pathPoint(p, Math.min(u + 0.01, 1), tB);
-      orient(dir.subVectors(tB, tA), dt, 9);
-      amp = 0.07; freq = 10.5;
-      if (!p.toOrbit && !p.breached && u > 0.74 && D.pos.y > L) { p.breached = true; world.splash(D.pos.x, D.pos.z, 20, 0.6); }
-      if (p.t >= 1) {
-        D.path = null;
-        if (p.toOrbit) D.mode = 'orbit';
-        else { D.mode = 'idle'; world.splash(D.pos.x, D.pos.z, 40, 1); Sound.splash(); }
-      }
-    } else if (D.mode === 'orbit') {
-      D.orbitA += dt * 0.75;
-      orbitPoint(D.goal, D.orbitA, D.pos);
-      orbitPoint(D.goal, D.orbitA + 0.06, tB);
-      orient(dir.subVectors(tB, D.pos), dt, 6);
-      amp = 0.055; freq = 7;
-    } else if (D.mode === 'trick') {
-      const tr = D.trick;
-      tr.t += dt / tr.dur;
-      const u = Math.min(tr.t, 1);
-      D.pos.set(tr.x, L - 0.15 + 4 * 1.2 * u * (1 - u), tr.z);
-      D.pitch = (1 - 2 * u) * 1.15;
-      D.roll = easeIO(u) * TAU;
-      amp = 0.06; freq = 9;
-      if (tr.t >= 1) { D.mode = 'idle'; D.trick = null; D.roll = 0; world.splash(tr.x, tr.z, 40, 1); Sound.splash(); }
-    } else {
-      D.pos.y = damp(D.pos.y, L + 0.07 + Math.sin(t * 1.7) * 0.035, 3, dt);
-      const yawCam = Math.atan2(-(camera.position.z - D.pos.z), camera.position.x - D.pos.x);
-      D.yaw = angleDamp(D.yaw, yawCam + 0.95 - S.ppx * 0.55, 1.5, dt); // il suit le visiteur du regard
-      D.pitch = damp(D.pitch, 0.2 + Math.sin(t * 1.3) * 0.06, 3, dt);
-      D.roll = damp(D.roll, Math.sin(t * 0.9) * 0.06, 3, dt);
-    }
-    D.amp = damp(D.amp, amp, 3, dt);
-    D.freq = damp(D.freq, freq, 3, dt);
-    D.phase += dt * D.freq;
-    dolphin.swim.uPhase.value = D.phase;
-    dolphin.swim.uAmp.value = D.amp;
-    dolphin.root.position.copy(D.pos);
-    dolphin.root.rotation.y = D.yaw;
-    dolphin.pitch.rotation.z = D.pitch;
-    dolphin.body.rotation.x = D.roll;
+    // il tourne la tête vers le doigt ou la souris quand ils effleurent l'eau, sinon vers le visiteur
+    const near = performance.now() - touchedAt < 1800;
+    gaze.lerp(near ? lastWater : camera.position, 1 - Math.exp(-4 * dt));
+    visitor.calm = S.open !== null;
+    swimmer.update(t, dt, visitor);
   }
 
   /* ---------- picking ---------- */
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const rootMap = new Map(world.clickables.map((c) => [c.root, c]));
-  rootMap.set(dolphin.root, { dolphin: true });
+  rootMap.set(dolphin.pick, { dolphin: true });
   const roots = [...rootMap.keys()];
   function pick(x, y) {
     ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1);
@@ -563,6 +471,7 @@ export function start(ctx) {
   }
   // point de la surface visé à l'écran, s'il tombe dans le bassin
   const water = new THREE.Vector3(), lastWater = new THREE.Vector3(99, 0, 99);
+  let touchedAt = -1e9;
   function waterAt(x, y) {
     if (intro || S.open !== null || world.state.underwater || S.cur > N - 1.6) return null;
     ndc.set((x / W) * 2 - 1, -(y / H) * 2 + 1);
@@ -577,7 +486,7 @@ export function start(ctx) {
     if (!w) return;
     const far = w.distanceTo(lastWater);
     if (far < 0.16) return;
-    lastWater.copy(w);
+    lastWater.copy(w); touchedAt = performance.now();
     if (!reduceMotion) world.ripple(w.x, w.z, 0.8, Math.min(0.35 + far * 0.4, 0.9));
   }
   let hovered = null;
@@ -609,7 +518,7 @@ export function start(ctx) {
     if (!hit) {
       if (S.open !== null) { if (!mob) closeSheet(); return; }
       const w = waterAt(e.clientX, e.clientY);
-      if (w) { world.ripple(w.x, w.z, 1.5, 1.7); Sound.bloop(0.7); }
+      if (w) { world.ripple(w.x, w.z, 1.5, 1.7); Sound.bloop(0.7); if (!reduceMotion) swimmer.call(w.x, w.z); }
       return;
     }
     if (hit.dolphin) {
@@ -839,7 +748,7 @@ export function start(ctx) {
     chrome();
     // le dauphin rejoint l'étape visée une fois le défilement posé
     const goal = Math.abs(S.target - Math.round(S.target)) < 1e-3 ? Math.round(S.target) : null;
-    if (goal !== null && goal !== D.goal && (!D.pendingGoal || D.pendingGoal.i !== goal)) D.pendingGoal = { i: goal, at: t + 0.12 };
+    if (goal !== null && goal !== dolphinGoal && (!dolphinSoon || dolphinSoon.i !== goal)) dolphinSoon = { i: goal, at: t + 0.12 };
   }
 
   /* ---------- garde-fous : appareil lent, contexte WebGL perdu, chargement bloqué ---------- */
