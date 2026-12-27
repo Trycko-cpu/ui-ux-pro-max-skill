@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MyLizaSwim · Cours de natation à Bruxelles</title>
+  <meta name="description" content="Cours de natation particuliers à Bruxelles avec Emmy, maître-nageuse : bébés nageurs, enfants, ados et adultes, même si l'eau vous fait peur.">
+  <meta name="theme-color" content="#1A120D">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MyLizaSwim · Se sentir libre dans l'eau">
+  <meta property="og:description" content="Cours de natation particuliers à Bruxelles, à la piscine ou chez vous, seul, à deux ou à trois.">
+  <meta property="og:locale" content="fr_FR">
+  <link rel="icon" href="assets/img/logo-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/league-spartan-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/img/poster-desktop.webp" media="not all and (max-width: 900px) and (orientation: portrait)">
+  <link rel="preload" as="image" href="assets/img/poster-mobile.webp" media="(max-width: 900px) and (orientation: portrait)">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script>
+    document.documentElement.classList.remove('no-js'); document.documentElement.classList.add('js');
+    if (/[?&](brouillon|draft)\b/.test(location.search)) document.documentElement.classList.add('draft');
+    if (/[?&]classique\b/.test(location.search)) document.documentElement.classList.add('classic');
+  </script>
+  <script type="importmap">
+    { "imports": {
+      "three": "./vendor/three/three.module.min.js"
+    } }
+  </script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SportsActivityLocation",
+      "name": "MyLizaSwim",
+      "description": "Cours de natation particuliers à Bruxelles avec Maliza Grace-Emmy, maître-nageuse : bébés nageurs, enfants, ados et adultes.",
+      "areaServed": "Bruxelles",
+      "sport": "Natation"
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+  <!-- Ouverture : l'anneau du logo se referme à mesure que le lieu se charge -->
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader-logo">
+      <img class="loader-disc" src="assets/img/logo-disc.svg" alt="" width="132" height="132">
+      <img class="loader-ring" src="assets/img/logo-ring.svg" alt="" width="132" height="132">
+    </div>
+    <p class="loader-breath"><span>Inspirez</span><span>Soufflez</span></p>
+  </div>
+
+  <canvas class="scene" id="scene" aria-hidden="true"></canvas>
+  <div class="scrim" aria-hidden="true"></div>
+
+  <!-- Barre du haut -->
+  <header class="topbar">
+    <a class="brand" href="#accueil" data-go="accueil" aria-label="MyLizaSwim, retour à l'accueil">
+      <img class="brand-mark" src="assets/img/logo-mark.svg" alt="" width="48" height="48">
+      <img class="brand-word" src="assets/img/logo-word.svg" alt="" width="104" height="40">
+    </a>
+    <div class="topbar-actions">
+      <button class="bar-btn" id="soundBtn" type="button" aria-pressed="false" aria-label="Activer le son de l'eau">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="snd-on" d="M4 9v6h4l5 4V5L8 9H4z"/><path class="snd-waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="snd-off" d="M16.5 9.5l5 5m0-5l-5 5"/></svg>
+      </button>
+      <button class="bar-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><span class="roll" aria-hidden="true"><span>Menu</span><span>Fermer</span></span></button>
+      <a class="btn btn-blue" href="#reserver" data-go="reserver" data-open>Réserver</a>
+    </div>
+  </header>
+
+  <!-- Plaques posées sur les objets -->
+  <nav class="pins" id="pins" aria-label="Les éléments du bassin"></nav>
+
+  <!-- Message discret (appareil lent, etc.) -->
+  <div class="toast" id="toast" role="status" hidden>
+    <p id="toastText"></p>
+    <div class="toast-actions">
+      <button class="btn btn-white" id="toastYes" type="button">Passer à la version simple</button>
+      <button class="text-btn" id="toastNo" type="button">Rester en 3D</button>
+    </div>
+  </div>
+
+  <!-- Le dauphin présente chaque étape, comme un sous-titre de film -->
+  <div class="guide" id="mascot">
+    <div class="mascot-card">
+      <p class="caption" id="mascotText" aria-hidden="true"></p>
+      <p class="sr-only" id="mascotLive" aria-live="polite"></p>
+      <div class="guide-actions">
+        <button class="step-btn" id="prevBtn" type="button" aria-label="Étape précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button>
+        <button class="btn btn-blue" id="mascotOpen" type="button">Découvrir</button>
+        <button class="step-btn" id="nextBtn" type="button" aria-label="Étape suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ligne d'eau : les neuf étapes de la visite -->
+  <nav class="rail" id="rail" aria-label="Étapes de la visite"></nav>
+
+  <main id="contenu">
+    <!-- ACCUEIL : le titre est l'enseigne accrochée dans l'arche ; il reste ici pour la lecture d'écran et la version simple -->
+    <section class="hero" id="accueil" aria-labelledby="hero-title">
+      <h1 id="hero-title"><small>Se sentir libre dans l'eau</small> <span>Bienvenue chez</span> <span>MyLizaSwim</span></h1>
+      <div class="hero-text">
+        <p class="caption">Apprendre à nager et prendre confiance en soi n'a jamais été aussi facile, avec un suivi à votre rythme et qui vous ressemble.</p>
+        <a class="hero-coach" href="#coach" data-go="coach" data-open>
+          <span class="hero-face"><img src="assets/img/emmy.jpg" alt="" width="1200" height="900" decoding="async"></span>
+          <span><b>Emmy, maître-nageuse</b><small>Dès 3 mois, à la piscine ou chez vous</small></span>
+        </a>
+        <div class="hero-actions">
+          <a class="btn btn-blue" href="#reserver" data-go="reserver" data-open>Réserver un cours</a>
+          <a class="text-btn" href="#methode" data-go="methode">Découvrir la méthode</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fiches : page latérale en mode 3D, page continue en mode classique -->
+    <div class="sheet" id="sheet">
+      <div class="sheet-bar">
+        <span class="sheet-handle" aria-hidden="true"></span>
+        <button class="sheet-close" id="sheetClose" type="button" aria-label="Fermer la fiche">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+      </div>
+      <div class="sheet-body" id="sheetBody">
+
+        <!-- MA MÉTHODE -->
+        <section class="panel panel-blue" id="methode" aria-labelledby="methode-title">
+          <h2 id="methode-title">La méthode MyLizaSwim</h2>
+          <ol class="words">
+            <li id="sensation"><h3>Sensation</h3><p>Apprenez à sentir de nouvelles sensations : la flottaison, la glisse ainsi que la respiration, de manière consciencieuse.</p></li>
+            <li id="expression"><h3>Expression</h3><p>Il est important de mettre des mots sur les sensations rencontrées tout au long de votre expérience. Ainsi, cela nous permettra de cibler au mieux vos acquis et vos fails.</p></li>
+            <li id="application"><h3>Application</h3><p>Vous mettrez alors en application les techniques proposées afin de progresser au mieux dans votre nage.</p></li>
+          </ol>
+        </section>
+
+        <!-- VOTRE COACH -->
+        <section class="panel panel-orange panel-bleed" id="coach" aria-labelledby="coach-title">
+          <figure class="portrait"><img src="assets/img/emmy.jpg" alt="Portrait d'Emmy, maître-nageuse, souriante" width="1200" height="900" loading="lazy" decoding="async"></figure>
+          <h2 class="coach-name" id="coach-title">Maliza <br>Grace-Emmy</h2>
+          <p class="statement">Maître-nageuse et monitrice de natation.</p>
+          <div class="prose">
+            <p>J'ai découvert ce métier avec les enfants, en les accompagnant dans leurs premiers pas dans l'eau. J'ai ainsi pu analyser ce dont le cerveau avait instinctivement peur.</p>
+            <p>Dans le cadre de l'obtention de mon BSSA, j'ai ensuite appris à mieux nager à mon tour. Cela m'a permis de rencontrer les différents obstacles qui empêchent un nageur débutant d'améliorer son niveau.</p>
+            <p>À la suite de ce dernier, j'ai peaufiné mon expérience en donnant cours à différents publics et dans différents établissements, privés comme publics.</p>
+          </div>
+          <dl class="rows rows-big">
+            <div><dt>BSSA</dt><dd>Brevet supérieur de sauvetage aquatique</dd></div>
+            <div><dt>Dès 3 mois</dt><dd>Des bébés aux adultes</dd></div>
+            <div><dt>2022</dt><dd>Premiers cours donnés</dd></div>
+          </dl>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver avec Emmy</a>
+        </section>
+
+        <!-- POUR QUI -->
+        <section class="panel panel-blue" id="nageurs" aria-labelledby="nageurs-title">
+          <h2 id="nageurs-title">Pour qui ?</h2>
+          <p class="statement">De 3 mois à l'âge adulte.</p>
+          <ol class="lanes">
+            <li class="lane-card" id="lane-aquababy"><span class="lane-num" aria-hidden="true">1</span><div><h3>Bébés nageurs</h3><p class="lane-age">3 mois à 1 an</p><p>Découvrir l'eau en confiance et acquérir les premiers réflexes de sécurité.</p></div></li>
+            <li class="lane-card" id="lane-enfants"><span class="lane-num" aria-hidden="true">2</span><div><h3>Enfants</h3><p class="lane-age">1 à 9 ans</p><p>Apprivoiser l'eau, se déplacer, puis nager seul.</p></div></li>
+            <li class="lane-card" id="lane-adultes"><span class="lane-num" aria-hidden="true">3</span><div><h3>Ados et adultes</h3><p class="lane-age">9 ans et plus</p><p>Les grands débutants sont les bienvenus. Gagner en aisance, travailler la respiration et la technique.</p></div></li>
+          </ol>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver un premier cours</a>
+        </section>
+
+        <!-- LE PREMIER COURS -->
+        <section class="panel panel-orange" id="premier-cours" aria-labelledby="premier-title">
+          <h2 id="premier-title">Le premier cours</h2>
+          <p class="statement">Le premier cours est dans un premier temps une prise de contact. Observons ensemble vos objectifs afin d'optimiser l'évolution et la qualité de vos cours.</p>
+          <h3 class="rows-title">Ce qu'on regarde ensemble</h3>
+          <dl class="rows">
+            <div><dt>Votre aisance</dt><dd>Comment vous vous sentez dans l'eau.</dd></div>
+            <div><dt>Vos déplacements</dt><dd>Ce que vous savez déjà faire.</dd></div>
+            <div><dt>Respiration et flottaison</dt><dd>Les bases de la sécurité.</dd></div>
+            <div><dt>Vos objectifs</dt><dd>Ce qui vous inquiète et ce que vous voulez atteindre.</dd></div>
+          </dl>
+          <p class="closing">Pas besoin de savoir nager pour venir.</p>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver un premier cours</a>
+        </section>
+
+        <!-- TARIFS -->
+        <section class="panel panel-blue" id="tarifs" aria-labelledby="tarifs-title">
+          <h2 id="tarifs-title">Tarifs</h2>
+          <div class="toggle" role="group" aria-label="Durée du cours">
+            <button type="button" data-dur="30" aria-pressed="false">30 minutes</button>
+            <button type="button" data-dur="60" aria-pressed="true">1 heure</button>
+          </div>
+          <div class="pcols" id="priceCols">
+            <div class="pcol"><h3>Solo</h3><p class="pwho">1 personne</p><p class="pbig"><b data-v="60">60</b><small>€</small></p><p class="punit">l'heure*</p><p class="ppack"><span>10 leçons</span> <strong>540 €</strong></p></div>
+            <div class="pcol"><h3>Duo</h3><p class="pwho">2 personnes</p><p class="pbig"><b data-v="80">80</b><small>€</small></p><p class="punit">l'heure*</p><p class="ppack"><span>10 leçons</span> <strong>720 €</strong></p></div>
+            <div class="pcol"><h3>Trio</h3><p class="pwho">3 personnes</p><p class="pbig"><b data-v="100">100</b><small>€</small></p><p class="punit">l'heure*</p><p class="ppack"><span>10 leçons</span> <strong>900 €</strong></p></div>
+          </div>
+          <p class="fine" id="priceNote">* Un acompte de 50 % est demandé à la réservation. Le forfait de 10 leçons se prend sur un mois.</p>
+          <div class="home-note">
+            <h3>Cours chez vous</h3>
+            <p>Si vous avez une piscine, je viens chez vous, aux mêmes prix que le cours d'une heure. Hors Bruxelles, le déplacement est compté 10 € par kilomètre en voiture au‑delà de la ville.</p>
+          </div>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver un cours</a>
+        </section>
+
+        <!-- AVIS -->
+        <section class="panel panel-orange panel-bleed" id="avis" aria-labelledby="avis-title">
+          <div class="carousel gallery" id="gallery" hidden>
+            <div class="track gallery-track" tabindex="0" aria-label="Photos des cours, à faire défiler"></div>
+            <button class="arrow arrow-prev" type="button" aria-label="Photo précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button class="arrow arrow-next" type="button" aria-label="Photo suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <p class="sr-only" aria-live="polite"></p>
+          </div>
+          <h2 id="avis-title">Avis des parents</h2>
+          <div class="carousel quotes-box" id="quotes">
+            <div class="track quotes" tabindex="0" aria-label="Messages de parents, à faire défiler">
+              <figure><blockquote>« Il a adoré et il n'a plus peur à la plage ! »</blockquote><figcaption>Les parents d'A.</figcaption></figure>
+              <figure><blockquote>« Merci Emmy pour cette belle année ! Il sait maintenant nager, belle prouesse ! »</blockquote><figcaption>Parent de B.</figcaption></figure>
+              <figure><blockquote>« Elle attend impatiemment chaque semaine son cours de piscine. »</blockquote><figcaption>Parent de L.</figcaption></figure>
+              <figure><blockquote>« Je crois que c'est la plus belle leçon que j'ai vue de ma vie. Tout le monde avait la banane ! »</blockquote><figcaption>Sarah, BeeSport &amp; BeeSwim</figcaption></figure>
+              <figure><blockquote>« Elle était toute triste de ne pas avoir cours aujourd'hui. »</blockquote><figcaption>Maman de G.</figcaption></figure>
+              <figure><blockquote>« Un grand merci pour votre gentillesse et votre patience. »</blockquote><figcaption>Parent d'A.</figcaption></figure>
+              <figure><blockquote>« Il était enchanté toute l'année. Il va continuer l'année prochaine. »</blockquote><figcaption>Parent d'E.</figcaption></figure>
+            </div>
+            <button class="arrow arrow-prev" type="button" aria-label="Message précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <button class="arrow arrow-next" type="button" aria-label="Message suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <p class="sr-only" aria-live="polite"></p>
+          </div>
+          <a class="btn btn-white" href="#reserver" data-go="reserver" data-open>Réserver un cours</a>
+        </section>
+
+        <!-- FAQ -->
+        <section class="panel panel-blue" id="faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">Questions fréquentes</h2>
+          <div class="faq">
+            <details open>
+              <summary>Faut-il savoir nager pour commencer ?</summary>
+              <p>Non. On commence par s'habituer à l'eau, sans rien brusquer.</p>
+            </details>
+            <details>
+              <summary>Je suis adulte et j'ai peur de l'eau. C'est pour moi ?</summary>
+              <p>Oui. C'est plus courant qu'on ne le croit. On avance à votre rythme, une sensation après l'autre.</p>
+            </details>
+            <details>
+              <summary>Mon enfant a peur de l'eau. Comment ça se passe ?</summary>
+              <p>On avance par petites étapes, avec des jeux, jusqu'à ce qu'il se sente en sécurité. Je ne le force jamais.</p>
+            </details>
+            <details>
+              <summary>À partir de quel âge ?</summary>
+              <p>Dès 3 mois pour les bébés nageurs. Pour les plus grands, on choisit la formule ensemble.</p>
+            </details>
+            <details>
+              <summary>Où ont lieu les cours ?</summary>
+              <p>À Bruxelles, en piscine. Si vous avez une piscine, je peux aussi venir chez vous, pour des cours d'une heure. Hors Bruxelles, le déplacement est compté 10 € par kilomètre au‑delà de la ville.</p>
+            </details>
+            <details>
+              <summary>Combien de cours faut-il pour savoir nager ?</summary>
+              <p>Ça dépend de l'âge, du point de départ et du rythme des cours. On en parle après le premier cours, quand j'ai vu votre niveau.</p>
+            </details>
+            <details>
+              <summary>Que faut-il apporter ?</summary>
+              <p>Un maillot, une serviette et, si vous le souhaitez, des lunettes de natation.</p>
+            </details>
+            <details>
+              <summary>Et si je dois annuler ?</summary>
+              <p>Je vous donne les conditions d'annulation au moment de la réservation.</p>
+            </details>
+          </div>
+        </section>
+
+        <!-- RÉSERVER -->
+        <section class="panel panel-orange" id="reserver" aria-labelledby="reserver-title">
+          <h2 id="reserver-title">Réserver un cours</h2>
+          <p class="statement">Choisissez votre formule. Je vous recontacte pour fixer le jour et l'heure.</p>
+          <form class="book" id="bookForm" novalidate>
+            <div class="opts">
+              <div class="opt" role="group" aria-labelledby="l-p">
+                <span class="opt-label" id="l-p">Où ?</span>
+                <div class="chips" data-name="p">
+                  <button type="button" data-v="0" aria-pressed="true">À la piscine</button>
+                  <button type="button" data-v="1" aria-pressed="false">Chez vous</button>
+                </div>
+                <p class="chips-hint" id="homeHint" hidden>Chez vous, les cours durent une heure. Hors Bruxelles, comptez 10 € par kilomètre au‑delà de la ville.</p>
+              </div>
+              <div class="opt" role="group" aria-labelledby="l-n">
+                <span class="opt-label" id="l-n">Combien de personnes ?</span>
+                <div class="chips" data-name="n">
+                  <button type="button" data-v="1" aria-pressed="true">1</button>
+                  <button type="button" data-v="2" aria-pressed="false">2</button>
+                  <button type="button" data-v="3" aria-pressed="false">3</button>
+                </div>
+              </div>
+              <div class="opt" role="group" aria-labelledby="l-d">
+                <span class="opt-label" id="l-d">Combien de temps ?</span>
+                <div class="chips" data-name="d">
+                  <button type="button" data-v="30" aria-pressed="false">30 minutes</button>
+                  <button type="button" data-v="60" aria-pressed="true">1 heure</button>
+                </div>
+              </div>
+              <div class="opt" role="group" aria-labelledby="l-k">
+                <span class="opt-label" id="l-k">Quelle formule ?</span>
+                <div class="chips" data-name="k">
+                  <button type="button" data-v="1" aria-pressed="true">Un cours</button>
+                  <button type="button" data-v="10" aria-pressed="false">10 leçons</button>
+                </div>
+              </div>
+            </div>
+            <div class="book-sum" aria-hidden="true"><strong><span id="bookPrice">60</span> €<sup class="star">*</sup></strong><span id="bookWhat">Solo, un cours d'une heure, à la piscine</span></div>
+            <p class="sr-only" id="bookLive" aria-live="polite"></p>
+            <p class="fine book-note">* Un acompte de 50 % est demandé à la réservation.</p>
+            <div class="field" id="communeField" hidden>
+              <label for="f-commune">Votre commune</label>
+              <input id="f-commune" name="commune" autocomplete="address-level2" placeholder="Uccle, Waterloo…">
+              <p class="field-error" id="e-commune" hidden>Indiquez votre commune pour que je calcule le déplacement.</p>
+            </div>
+            <div class="field">
+              <label for="f-name">Votre prénom</label>
+              <input id="f-name" name="name" autocomplete="given-name" required>
+              <p class="field-error" id="e-name" hidden>Indiquez votre prénom.</p>
+            </div>
+            <div class="field">
+              <label for="f-contact">Téléphone ou e‑mail</label>
+              <input id="f-contact" name="contact" autocomplete="tel" inputmode="email" required>
+              <p class="field-error" id="e-contact" hidden>Entrez un numéro de téléphone ou une adresse e‑mail valide.</p>
+            </div>
+            <label class="consent"><input type="checkbox" id="f-ok" required> <span>J'accepte qu'Emmy me recontacte au sujet de cette demande.</span></label>
+            <p class="field-error" id="e-ok" hidden>Cochez la case pour que je puisse vous répondre.</p>
+            <button class="btn btn-white" type="submit">Envoyer ma demande</button>
+            <p class="field-error" id="e-send" role="alert" hidden></p>
+            <a class="text-btn" id="waLink" href="#" target="_blank" rel="noopener" hidden>Écrire à Emmy sur WhatsApp</a>
+          </form>
+          <div class="form-done" id="formDone" hidden tabindex="-1">
+            <div class="done-mark" aria-hidden="true"><img src="assets/img/logo-disc.svg" alt="" width="96" height="96"><img src="assets/img/logo-ring.svg" alt="" width="96" height="96"></div>
+            <h3 id="formDoneTitle">C'est envoyé.</h3>
+            <p id="formDoneText">Je vous recontacte très vite.</p>
+          </div>
+        </section>
+
+        <footer class="site-foot">
+          <img class="foot-mark" src="assets/img/logo-mark.svg" alt="" width="72" height="72">
+          <img class="foot-word" src="assets/img/logo-word.svg" alt="MyLizaSwim" width="130" height="50">
+          <p>© <span id="year">2026</span> MyLizaSwim, Bruxelles</p>
+          <p><a href="#" data-todo="Page mentions légales">Mentions légales</a> <a href="#" data-todo="Politique de confidentialité">Confidentialité</a></p>
+        </footer>
+      </div>
+      <div class="sheet-foot">
+        <button class="sheet-nav" id="sheetPrev" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg><span></span></button>
+        <button class="sheet-nav sheet-nav-next" id="sheetNext" type="button"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Menu plein écran : il s'ouvre comme une onde, bordé de l'anneau orange du logo -->
+  <div class="menu-wash" id="menuWash" aria-hidden="true"></div>
+  <div class="menu" id="menu" hidden>
+    <img class="menu-mark" src="assets/img/logo-mark.svg" alt="" width="900" height="900">
+    <div class="menu-inner">
+      <ol class="menu-list" id="menuList"></ol>
+      <button class="text-btn" id="classicBtn" type="button">Version simple, sans 3D</button>
+    </div>
+  </div>
+
+  <noscript><style>.loader{display:none}</style></noscript>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
